@@ -1,13 +1,21 @@
-pub mod ownership;
-
+mod ownership;
+mod Strings;
+use crate::Strings::String_example;
+use crate::core::greet_randomly;
 
 fn main() {
-    
-    let n = "World";
-    println!("{}", greet(n, 5, 10));
-    // scalars();
-    ownership::ownership_example();
-    ownership::concatenate_with_borrow_checker_example();
+
+    greet_randomly(); 
+
+
+    // let n = "World";
+    // println!("{}", greet(n, 5, 10));
+    // // scalars();
+    // ownership::ownership_example();
+    // ownership::concatenate_with_borrow_checker_example();
+    // // Strings::String_example();
+    // String_example();
+
 }
 
 
@@ -27,11 +35,16 @@ fn main() {
 
 fn greet(name: &str, x: i32, y: i32) -> String {
     println!("Hello, {}!", name);
+
+
     // w is set to an expression block that calculates x + y and converts it to a string
     let w = {
         let z = (x + y).to_string();
         z
     }; 
+    let a = String::from("hi");
+    let b = a.clone() + " world"; 
+    println!("{} {}", a, b); // a is moved
     w + &name // => String concatenation of w and name. It takes the value of w and appends the borrowed pointer of name
     // w is moved 
 
@@ -60,10 +73,18 @@ fn scalars() -> () {
             - Floating Point Precision: occurs when a floating point calculation cannot be represented exactly due to limited precision (i.e. f64: 0.1 + 0.2 != 0.3)
         - boolean: 
             boolean: bool
-        
         - character:
             character: char
+        - are copiable (i.e. implement the Copy trait)
+        - This means that they can be duplicated simply by dereferenced assignment (see lines 70-72)
     */
+
+    let v: Vec<i32> = vec![1, 2, 3];
+    let n_ref = &v[0];
+    let n_copy = *n_ref; // valid
+    println!("n_copy: {}", n_copy);
+
+    
     let mut x: u32 = 42;
     x = x + 1;
     let y: u8 = 255;
@@ -91,28 +112,33 @@ fn compound_types() -> () {
             tuple: (type_1, type_2, ...)
             access elements with tuple.0, tuple.1, ...
             - destructure tuples with let (a, b, ...) = tuple (see lines 44-46)
-        - arrays:
-            array: [type; length]
-            access elements with array[index]
-            - STORED ON THE STACK
-            - arrays have fixed length and all elements must have the SAME TYPE
-            - arrays can be initialized with the same value for all elements using [value; length] (e.g., [0; 5] creates an array of five zeros)
-        - slices:
-            slice: &[type]
-            access elements with slice[index]
-            - slices are dynamic borrowed views into arrays, not owned data
-            - slices have a length but no fixed size at compile time
-        
     */
     let tuple: (i32, &str, f64) = (1, "hello", 3.14);
     let (a, b, c) = tuple; // destructure the tuple
     println!("tuple destructuring a: {}, b: {}, c: {}", a, b, c);
     
+    /*
+    - arrays:
+            array: [type; length]
+            access elements with array[index]
+            - STORED ON THE STACK
+            - arrays have fixed length and all elements must have the SAME TYPE
+            - arrays can be initialized with the same value for all elements using [value; length] (e.g., [0; 5] creates an array of five zeros)
+    */
     let scores: [i32; 5] = [100, 92, 85, 76, 88];
     let mut all_hundreds: [i32; 5] = [100; 5];
-
     let r = &mut all_hundreds;
     r[1] = 50;
+
+
+    /* 
+        - slices:
+            slice: &[type]
+            access elements with slice[index]
+            - slices are dynamic borrowed views into arrays, not owned data
+            - Strings are sliced based on bytes rather than characters. Characters are returned only if the slice is valid UTF-8.
+            - slices have a length but no fixed size at compile time
+    */    
     let slice = &all_hundreds[1..3];
     println!("slice: {:?}", slice);
 

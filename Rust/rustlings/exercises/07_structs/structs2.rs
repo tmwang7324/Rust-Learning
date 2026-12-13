@@ -35,6 +35,22 @@ mod tests {
 
         // TODO: Create your own order using the update syntax and template above!
         // let your_order =
+        // let your_order = Order {
+        //     name: String::from("Hacker in Rust"),
+        //     year: order_template.year,
+        //     made_by_phone: order_template.made_by_phone,
+        //     made_by_mobile: order_template.made_by_mobile,
+        //     made_by_email: order_template.made_by_email,
+        //     item_number: order_template.item_number,
+        //     count: 1,
+        // }; // manually setting each field to match template except name and count
+
+        // using update syntax would be shorter
+        let your_order = Order {
+            name: String::from("Hacker in Rust"),
+            count: 1,
+            ..order_template
+        };
 
         assert_eq!(your_order.name, "Hacker in Rust");
         assert_eq!(your_order.year, order_template.year);

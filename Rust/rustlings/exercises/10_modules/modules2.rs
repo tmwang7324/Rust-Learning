@@ -15,7 +15,12 @@ mod delicious_snacks {
         pub const CUCUMBER: &str = "Cucumber";
         pub const CARROT: &str = "Carrot";
     }
+    pub use self::fruits::PEAR as fruit;
+    pub use self::veggies::CUCUMBER as veggie;
+    // pub use 
 }
+// use crate::delicious_snacks::fruits::PEAR as fruit;
+// use crate::delicious_snacks::veggies::CUCUMBER as veggie;
 
 fn main() {
     println!(

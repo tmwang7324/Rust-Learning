@@ -3,6 +3,7 @@ fn fill_vec(vec: &mut Vec<i32>) -> Vec<i32> {
     vec.push(88);
 
     vec.to_vec()
+    // vec
 }
 
 fn main() {
