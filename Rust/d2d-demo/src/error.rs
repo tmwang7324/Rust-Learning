@@ -1,6 +1,7 @@
 //! Error types for the library. Each layer has its own `thiserror` enum.
 
 use crate::ids::{Imsi, SatId};
+use crate::messages::CoreReply;
 use crate::services::{ServiceError, ServiceKind};
 use thiserror::Error;
 
@@ -105,4 +106,54 @@ pub enum CoreError {
         #[source]
         source: ServiceError,
     },
+}
+
+/// Everything that can go wrong in one trip through `Network::uplink`.
+///
+/// Each variant wraps the layer below with `#[from]`, so `?` converts automatically and the
+/// original error stays reachable through `source()`.
+#[derive(Debug, Error)]
+pub enum NetworkError {
+    /// The radio chain (phone to satellite to gateway) failed.
+    #[error("radio link failed")]
+    Link(#[from] LinkError),
+    /// The core network refused the request.
+    #[error("core network rejected the request")]
+    Core(#[from] CoreError),
+    /// An ephemeris names a satellite the network does not have.
+    #[error("ephemeris names unknown satellite {0}")]
+    UnknownSatellite(SatId),
+    /// The core answered with a reply that does not fit the registration step.
+    #[error("expected {expected}, got {got:?}")]
+    UnexpectedReply {
+        /// What the step expected, in words.
+        expected: &'static str,
+        /// What actually came back.
+        got: CoreReply,
+    },
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn network_error_chain_mentions_the_cause_exactly_once() {
+        let imsi = Imsi::new(1).unwrap();
+        let err = anyhow::Error::from(NetworkError::Core(CoreError::NotRegistered(imsi)));
+        let text = format!("{err:#}");
+        assert_eq!(text.matches("not registered").count(), 1, "{text}");
+        assert!(text.starts_with("core network rejected the request: "));
+    }
+
+    #[test]
+    fn service_error_text_appears_once_in_the_chain() {
+        let source: ServiceError = "boom".into();
+        let err = CoreError::Service {
+            kind: ServiceKind::Sms,
+            source,
+        };
+        let text = format!("{:#}", anyhow::Error::from(NetworkError::from(err)));
+        assert_eq!(text.matches("boom").count(), 1, "{text}");
+    }
 }
