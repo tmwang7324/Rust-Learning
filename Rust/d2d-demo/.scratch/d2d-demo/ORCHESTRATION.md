@@ -1,0 +1,36 @@
+# Orchestration: d2d-demo
+
+Spec: docs/SPEC.md (tickets: docs/TICKETS.md)
+Batch start SHA: 88b74bd (plus the planning-docs commit that follows it)
+Status: running
+Tests by: claude
+Batch PR: none (user did not ask for a PR)
+Codex review: off (user: no model council)
+Review council: off (user). Review loop instead: Standards + Spec reviewers → implementer fixes → same reviewers confirm, until clean (max 3 rounds per layer).
+Pauses: none (user asked for a fully autonomous run; agents answer the questions).
+
+## Layers
+The tickets are a strict chain and several share src/error.rs, so each layer has one implementer that works its tickets in order.
+
+### Layer 1 (fixed point: set at start)
+| Ticket | Owns | Tests | Blocked by | Status |
+|---|---|---|---|---|
+| T1 skeleton, ids, geo | src/lib.rs, src/main.rs, src/ids.rs, src/geo.rs, src/error.rs | inline #[cfg(test)] | none | todo |
+| T2 orbit | src/orbit.rs, src/error.rs | inline | T1 | todo |
+| T3 radio | src/radio.rs | inline | T2 | todo |
+| T4 messages, satellite | src/messages.rs, src/satellite.rs, src/ground.rs, src/services.rs, src/error.rs | inline | T3 | todo |
+
+### Layer 2
+| Ticket | Owns | Tests | Blocked by | Status |
+|---|---|---|---|---|
+| T5 ground, phone | src/ground.rs, src/phone.rs | inline | T4 | todo |
+| T6 services, core | src/services.rs, src/core_network.rs, src/error.rs, src/phone.rs | inline | T5 | todo |
+| T7 network | src/network.rs, src/error.rs | inline | T6 | todo |
+
+### Layer 3
+| Ticket | Owns | Tests | Blocked by | Status |
+|---|---|---|---|---|
+| T8 scenario, binary | src/scenario.rs, src/main.rs, tests/scenario.rs | tests/scenario.rs | T7 | todo |
+| T9 README | README.md, doc fixes | — | T8 | todo |
+
+## Review log
