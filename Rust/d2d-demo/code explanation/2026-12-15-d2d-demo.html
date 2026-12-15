@@ -1,0 +1,1112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>d2d-demo explained: a Rust satellite direct-to-device simulation</title>
+<style>
+:root{--bg:#fbfaf7;--fg:#1f2328;--muted:#5d6670;--card:#ffffff;--line:#d9dde2;--code:#f3f4f6;--accent:#2563c9;--ok:#1a7f37;--bad:#c2372f;--warn:#a46a00;--l1:#2563c9;--l2:#b4520f;--soft:#eef3fb}
+@media (prefers-color-scheme:dark){:root{--bg:#15171a;--fg:#e6e8eb;--muted:#9aa3ad;--card:#1d2024;--line:#353a40;--code:#24282d;--accent:#6ea2ff;--ok:#4ac26b;--bad:#ff7b72;--warn:#e3b341;--l1:#6ea2ff;--l2:#f0883e;--soft:#1f2836}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:920px;margin:0 auto;padding:20px 16px 80px}
+h1{font-size:1.75rem;line-height:1.25;margin:.2em 0 .3em}
+h2{font-size:1.4rem;margin-top:2.4em;padding-top:.6em;border-top:2px solid var(--line)}
+h3{font-size:1.1rem;margin-top:1.8em}
+a{color:var(--accent)}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.88em;background:var(--code);padding:.08em .3em;border-radius:4px}
+:not(pre)>code{overflow-wrap:anywhere}
+pre{background:var(--code);border:1px solid var(--line);border-radius:8px;padding:10px 12px;overflow-x:auto;white-space:pre;font-size:13px;line-height:1.45}
+pre code{background:none;padding:0;font-size:inherit;white-space:pre}
+.cite{font-size:.82rem;color:var(--muted);margin:-.4em 0 .2em}
+.cite a{color:var(--muted)}
+.sub{color:var(--muted)}
+.callout{border-left:4px solid var(--accent);background:var(--soft);padding:10px 14px;border-radius:0 8px 8px 0;margin:1em 0}
+.callout.warn{border-color:var(--warn)}
+.callout.lang{border-color:var(--l2)}
+.callout b:first-child{display:block;margin-bottom:2px}
+table{border-collapse:collapse;width:100%;font-size:.9rem;margin:1em 0;display:block;overflow-x:auto}
+th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+th{background:var(--code)}
+.toc{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 18px}
+.toc ol{margin:.3em 0;padding-left:1.3em}
+.badge{display:inline-block;font-size:.75rem;font-weight:600;padding:1px 7px;border-radius:10px;border:1px solid;white-space:nowrap}
+.fixed{color:var(--ok);border-color:var(--ok)}
+.left{color:var(--warn);border-color:var(--warn)}
+.reverted{color:var(--bad);border-color:var(--bad)}
+/* chain diagram */
+.chain{display:flex;flex-wrap:wrap;align-items:stretch;gap:0;margin:1em 0}
+.node{flex:1 1 130px;min-width:120px;background:var(--card);border:2px solid var(--line);border-radius:10px;padding:8px 10px;font-size:.85rem;transition:border-color .2s,background .2s}
+.node h4{margin:0 0 4px;font-size:.95rem}
+.node.ok{border-color:var(--ok)}
+.node.bad{border-color:var(--bad)}
+.node.off{opacity:.45}
+.arrow{flex:0 0 auto;align-self:center;padding:0 4px;color:var(--muted);font-size:.75rem;text-align:center;line-height:1.1}
+.arrow span{display:block;font-size:1.4rem}
+/* boxes for structure diagrams */
+.tree{font-size:.88rem}
+.box{border:1.5px solid var(--line);border-radius:8px;padding:6px 10px;margin:6px 0;background:var(--card)}
+.box .box{margin-left:18px}
+.box.trait{border-style:dashed;border-color:var(--l2)}
+.box.own{border-color:var(--l1)}
+.k{font-size:.72rem;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.flow{counter-reset:step;list-style:none;padding:0}
+.flow li{position:relative;padding:6px 10px 6px 42px;margin:6px 0;background:var(--card);border:1px solid var(--line);border-radius:8px}
+.flow li::before{counter-increment:step;content:counter(step);position:absolute;left:10px;top:7px;width:22px;height:22px;border-radius:50%;background:var(--accent);color:#fff;font-size:.8rem;text-align:center;line-height:22px}
+.flow li .ty{font-size:.78rem;color:var(--muted)}
+/* demo */
+.demo{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
+.controls{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-bottom:10px}
+.controls label{font-size:.9rem}
+input[type=range]{width:100%}
+button{font:inherit;padding:4px 14px;border-radius:6px;border:1px solid var(--line);background:var(--code);color:var(--fg);cursor:pointer}
+select{font:inherit;padding:3px 6px;border-radius:6px;border:1px solid var(--line);background:var(--code);color:var(--fg)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:10px 0}
+.tile{border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+.tile .lab{font-size:.75rem;color:var(--muted)}
+.tile .val{font-size:1.25rem;font-weight:600;font-variant-numeric:tabular-nums}
+.tile .note{font-size:.72rem;color:var(--muted)}
+.val.ok{color:var(--ok)}.val.bad{color:var(--bad)}
+svg text{fill:var(--muted);font-size:11px;font-family:system-ui,sans-serif}
+.logline{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;background:var(--code);border-radius:6px;padding:8px;white-space:pre-wrap;word-break:break-word;min-height:3em}
+.plan{position:relative;margin:8px 0 4px;font-size:.78rem}
+.plan .row{display:flex;align-items:center;height:22px;margin:2px 0}
+.plan .rl{width:96px;flex:0 0 96px;color:var(--muted)}
+.plan .track{position:relative;flex:1;height:18px;background:var(--code);border-radius:4px}
+.plan .seg{position:absolute;top:0;height:18px;border-radius:3px;color:#fff;font-size:.7rem;line-height:18px;padding-left:3px;overflow:hidden;white-space:nowrap}
+.plan .cursor{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--fg)}
+.plan .seg.live{outline:2px solid var(--fg)}
+/* link budget bars */
+.budget{font-size:.85rem}
+.budget .r{display:flex;align-items:center;gap:8px;margin:3px 0}
+.budget .n{width:190px;flex:0 0 190px}
+.budget .b{height:14px;border-radius:3px}
+.budget .v{font-variant-numeric:tabular-nums;width:80px;text-align:right}
+/* quiz */
+.q{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:14px 0}
+.q p{margin:.2em 0 .6em;font-weight:600}
+.q button{display:block;width:100%;text-align:left;margin:5px 0;padding:7px 10px;background:var(--bg)}
+.q button.right{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 14%,var(--bg))}
+.q button.wrong{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 14%,var(--bg))}
+.q .exp{display:none;margin-top:6px;font-size:.92rem}
+.q .exp.show{display:block}
+.review{border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin:12px 0;background:var(--card)}
+.review h4{margin:.2em 0 .3em}
+.review ul{padding-left:1.2em;margin:.3em 0}
+.review li{margin:4px 0}
+.timeline{display:flex;flex-wrap:wrap;gap:6px;font-size:.78rem;margin:.6em 0}
+.timeline span{border:1px solid var(--line);border-radius:6px;padding:2px 6px;background:var(--card)}
+.timeline span.ok{border-color:var(--ok)}.timeline span.err{border-color:var(--bad)}
+</style>
+</head>
+<body>
+<main>
+<p class="sub">Code explanation · 2026-12-15 · crate <code>Rust/d2d-demo</code> · range <code>88b74bd..d83924a</code> (26 commits, every file new)</p>
+<h1>d2d-demo: a phone talks to a satellite, explained in Rust</h1>
+<p>A deterministic toy model of a satellite direct-to-device (D2D) system: a normal phone sends a text up to a low-Earth-orbit satellite, the satellite relays it to a gateway, and the gateway hands it to a carrier's core network. This page teaches the radio ideas and the Rust that implements them, mapped to Python, TypeScript and Java.</p>
+
+<nav class="toc"><b>Contents</b>
+<ol>
+<li><a href="#bg">Background: what D2D is and where each module sits</a></li>
+<li><a href="#intuition">Intuition: one emergency call traced through the chain</a></li>
+<li><a href="#demo">Live demo: move time, watch elevation, SNR, Doppler and beams</a></li>
+<li><a href="#arch">Architecture map (top-down)</a></li>
+<li><a href="#walk">Code walkthrough</a></li>
+<li><a href="#quiz">Quiz</a></li>
+<li><a href="#review">Code review</a></li>
+<li><a href="#notcovered">Not covered here</a></li>
+</ol></nav>
+
+<!-- ============================================================ -->
+<h2 id="bg">1. Background</h2>
+<p class="sub">Skip this if you already know satellite-to-phone basics.</p>
+
+<h3>The chain</h3>
+<p>Direct-to-device means an unmodified (or lightly modified) phone talks straight to a satellite, with no dish. Four hops matter:</p>
+<div class="chain" aria-label="phone to satellite to gateway to core">
+  <div class="node"><h4>Phone</h4>omni antenna, 23 dBm (−7 dBW). Knows its own position (GNSS) and the broadcast orbit predictions.</div>
+  <div class="arrow"><span>→</span>service link<br>1.9 GHz uplink</div>
+  <div class="node"><h4>Satellite (LEO, 550 km)</h4>phased-array antenna with steerable beams; decodes the burst and checks it.</div>
+  <div class="arrow"><span>→</span>feeder link</div>
+  <div class="node"><h4>Gateway</h4>a big dish on the ground (Colorado). Needs the satellite ≥ 10° above its horizon.</div>
+  <div class="arrow"><span>→</span>terrestrial</div>
+  <div class="node"><h4>Carrier core</h4>subscribers, authentication, registration, SMS and emergency services.</div>
+</div>
+
+<h3>Four ideas you need</h3>
+<div class="callout"><b>Beam plan uploaded ahead of time</b>The satellite does not decide where to point. A ground planner (the network operations centre, NOC) uses <em>predicted</em> orbits to build a schedule, "from 0 to 180 s point beam 0 at cell-1", and uploads it. Onboard, the satellite steers each beam from where it <em>believes</em> it is. In the code: <code>ground::build_beam_plans</code> → <code>Satellite::upload_plan</code> → <code>Satellite::active_beams</code>.</div>
+<div class="callout"><b>Timing advance (TA)</b>A LEO satellite is 550–1 100 km away and moving, so a burst takes 1.8–3.7 ms to arrive. The receiver expects symbols on a fixed time grid, with a small guard interval (the cyclic prefix, 4.69 µs). The phone therefore transmits early by the round trip, <code>TA = 2·d/c</code>, where <code>d</code> is the distance it computes from the broadcast prediction. If the prediction is off, the burst lands late or early: <code>timing residual = 2·d_true/c − TA</code>.</div>
+<div class="callout"><b>Doppler pre-compensation</b>The satellite moves at ≈ 7.6 km/s, so the carrier is shifted by up to ±40 kHz at 1.9 GHz, more than a 15 kHz LTE subcarrier. The phone predicts the shift from the same orbit data and transmits at <code>−predicted Doppler</code>, so what arrives is almost on frequency. Residual must stay under 1.5 kHz (illustrative). Sign: <code>doppler = −range_rate/c · f</code>, so approaching (range shrinking) gives a positive shift.</div>
+<div class="callout"><b>Link budget</b>Signal-to-noise ratio in decibels is a sum: <code>SNR = EIRP − path loss + antenna gain − losses − noise</code>. At zenith: −7 − 152.83 + 36 − 2 − (−141.28) = 15.45 dB. Trees add 16 dB of loss, which leaves about −2.5 dB: enough for text (needs −6 dB) but not voice (needs 3 dB). That single fact drives the demo's story.</div>
+
+<h3>Narrower context: this crate</h3>
+<p>The crate was built by an agent workflow in three layers from a written spec (<code>docs/SPEC.md</code>), nine tickets (T1–T9) and a "grill" document of 26 decisions with sources (<code>docs/GRILL.md</code>). Simplifications are deliberate: spherical non-rotating Earth, circular orbits, the satellite decodes the uplink ("regenerative-style", like public direct-to-cell), one-way Doppler only, a toy hash for authentication. Thresholds marked <em>illustrative</em> (−6 dB, 3 dB, 1.5 kHz, 25°, 500 K) are chosen for the story, not taken from a standard.</p>
+<table>
+<tr><th>Module</th><th>Models</th><th>Real counterpart</th></tr>
+<tr><td><code>ids</code>, <code>geo</code></td><td>newtype ids, <code>Vec3</code>, <code>GeoPoint</code></td><td>plain maths; IMSI = SIM identity</td></tr>
+<tr><td><code>orbit</code></td><td><code>CircularOrbit</code>, <code>Ephemeris</code></td><td>orbit prediction broadcast to phones (SIB19 in 3GPP NTN)</td></tr>
+<tr><td><code>radio</code></td><td>geometry, Doppler, FSPL, noise, SNR, <code>LinkReport</code></td><td>link-budget calculation</td></tr>
+<tr><td><code>satellite</code></td><td><code>PhasedArray</code>, beam steering, <code>relay_uplink</code> checks</td><td>direct-to-cell satellite with a base station on board</td></tr>
+<tr><td><code>ground</code></td><td><code>build_beam_plans</code>, <code>Gateway</code></td><td>NOC beam planning; gateway earth station</td></tr>
+<tr><td><code>phone</code></td><td>satellite choice, TA, Doppler pre-comp</td><td>GNSS-capable UE in Rel-17 NTN</td></tr>
+<tr><td><code>services</code>, <code>core_network</code></td><td><code>Service</code> trait, SMS, emergency; auth, registration, path switch</td><td>5G core / EPC, application services</td></tr>
+<tr><td><code>network</code>, <code>scenario</code>, <code>main</code></td><td>wiring, the 12-event script, the printed timeline</td><td>end-to-end system; a test plan</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="intuition">2. Intuition</h2>
+<p>The core idea: <strong>every uplink is a pipeline of fallible steps, and each step either hands an owned value to the next or returns a typed error that says which physical or business rule broke.</strong> The phone computes from <em>predictions</em>; the satellite and gateway judge against <em>truth</em>; the core judges identity and service rules.</p>
+
+<h3>Toy trace: the cabin's emergency call at t = 70 s (event 5)</h3>
+<p>The cabin phone is under trees (16 dB obstruction), about 10 km from the cell-1 centre. LEO-1 is nearly overhead.</p>
+<ol class="flow">
+<li><b>Phone picks a satellite.</b> Predicted elevation: LEO-1 ≈ 81°, LEO-2 below the horizon. LEO-1 wins. <span class="ty"><code>Phone::select_satellite</code> → <code>&amp;Ephemeris</code></span></li>
+<li><b>Phone prepares the burst.</b> Predicted distance ≈ 556 km, so TA ≈ 3.71 ms; predicted Doppler ≈ −6.93 kHz, so it transmits at +6.93 kHz. <span class="ty"><code>Phone::prepare_burst</code> → <code>UplinkBurst</code> (owned)</span></li>
+<li><b>Satellite checks, in order.</b> In beam 0 (cell-1)? yes. SNR = −7 − FSPL(556 km) + gain − (2 + 16) + 141.28 ≈ <b>−2.2 dB</b> ≥ −6? yes. Timing residual 0.14 µs ≤ 4.69? yes. Doppler residual −11.7 Hz ≤ 1 500? yes. <span class="ty"><code>Satellite::relay_uplink</code> → <code>RelayedFrame</code> with a <code>LinkReport</code></span></li>
+<li><b>Gateway.</b> LEO-1 is well above 10° at Colorado; it writes the feeder delay (2.16 ms). <span class="ty"><code>Gateway::receive</code> → <code>RelayedFrame</code></span></li>
+<li><b>Core.</b> Emergency is allowed (limited service). The emergency service sees SNR −2.2 &lt; 3 dB and refuses voice with <code>EmergencyError::VoiceNotSupported</code>, boxed. <span class="ty"><code>CoreNetwork::handle</code> → <code>Err(CoreError::Service{source: Box&lt;dyn Error&gt;})</code></span></li>
+<li><b>Binary.</b> <code>?</code> wraps it as <code>NetworkError::Core</code>; <code>main</code> walks the error chain, finds the concrete <code>EmergencyError</code> by type, and resends as an emergency <em>text</em>, which only needs −6 dB. Delivered, receipt #1.</li>
+</ol>
+<p>The real output of <code>cargo run</code> for that event:</p>
+<pre><code>t=70s cabin emergency call -> ERR core network rejected the request: emergency service refused the request: voice needs 3.0 dB SNR, link has -2.2 dB
+   -> FALLBACK emergency text: OK delivered, receipt #1 | LEO-1 beam 0 cell-1 | el 81.0° 556 km | SNR -2.2 dB | Doppler -6.93 kHz (resid -11.7 Hz) | TA err 0.14 µs | delay 1.86+2.16 ms</code></pre>
+
+<h3>The link budget as bars (cabin, t = 70 s)</h3>
+<div class="budget" id="budget"></div>
+<p class="sub">Computed in the page from the same constants as <code>src/radio.rs</code> and <code>src/satellite.rs</code>; gain includes the off-axis and scan-loss terms.</p>
+
+<h3>The 12-event timeline at a glance</h3>
+<div class="timeline">
+<span class="ok">20 farm attach</span><span class="ok">30 cabin attach</span><span class="err">45 stranger attach: unknown subscriber</span><span class="ok">50 farm SMS</span><span class="err">70 cabin emergency call → text fallback OK</span><span class="ok">100 stranger emergency call (limited service)</span><span class="err">110 farm SMS 200 chars</span><span class="err">130 hiker SMS: not registered</span><span class="err">140 lisbon: no satellite</span><span class="err">240 farm: coverage gap</span><span class="ok">420 farm SMS via LEO-2 (path switch)</span><span class="ok">450 cabin SMS via LEO-2</span>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="demo">3. Live demo</h2>
+<div class="callout warn"><b>An illustration, not the real code.</b>This is an in-page JavaScript copy of the formulas and constants in <code>src/geo.rs</code>, <code>src/orbit.rs</code>, <code>src/radio.rs</code>, <code>src/satellite.rs</code>, <code>src/ground.rs</code> and <code>src/phone.rs</code>. It was checked against the README's real <code>cargo run</code> output: all ten OK links of the 12 events match to the printed digit, the beam plan matches the header, and the SPEC §7 sanity values (152.83 dB, −141.28 dBW, 15.45 dB) come out exactly. It stops at the radio and gateway; the core's registration rules are not simulated here.</div>
+<div class="demo">
+  <div class="controls">
+    <label>Phone <select id="phone">
+      <option value="farm">farm (clear sky, near cell-1)</option>
+      <option value="cabin" selected>cabin (under trees, 16 dB)</option>
+      <option value="hiker">hiker (cell-2, Nebraska)</option>
+      <option value="lisbon">lisbon (Portugal)</option>
+    </select></label>
+    <label><input type="checkbox" id="precomp" checked> phone pre-compensates Doppler</label>
+    <label><input type="checkbox" id="epherr"> ephemeris off by 20 km</label>
+    <button id="play" type="button">Play</button>
+  </div>
+  <label for="t" style="font-size:.9rem">Time <b id="tlabel">t = 70 s</b></label>
+  <input type="range" id="t" min="0" max="600" step="1" value="70">
+
+  <div class="chain" id="dchain">
+    <div class="node" id="n-phone"><h4>Phone</h4><span id="d-phone"></span></div>
+    <div class="arrow"><span>→</span>service</div>
+    <div class="node" id="n-sat"><h4>Satellite</h4><span id="d-sat"></span></div>
+    <div class="arrow"><span>→</span>feeder</div>
+    <div class="node" id="n-gw"><h4>Gateway</h4><span id="d-gw"></span></div>
+  </div>
+
+  <div class="tiles">
+    <div class="tile"><div class="lab">Elevation (true)</div><div class="val" id="v-el">–</div><div class="note">min 25°</div></div>
+    <div class="tile"><div class="lab">SNR</div><div class="val" id="v-snr">–</div><div class="note">text ≥ −6, voice ≥ 3 dB</div></div>
+    <div class="tile"><div class="lab">Doppler (uncompensated)</div><div class="val" id="v-dop">–</div><div class="note">−range_rate/c · 1.9 GHz</div></div>
+    <div class="tile"><div class="lab">Doppler residual</div><div class="val" id="v-res">–</div><div class="note">limit ±1 500 Hz</div></div>
+    <div class="tile"><div class="lab">Timing residual</div><div class="val" id="v-ta">–</div><div class="note">limit 4.69 µs (CP)</div></div>
+    <div class="tile"><div class="lab">Active beam</div><div class="val" id="v-beam">–</div><div class="note" id="v-beams"></div></div>
+  </div>
+
+  <div style="font-size:.85rem;color:var(--muted)">Predicted elevation of each satellite at the phone (dashed line = 25°)</div>
+  <svg id="chart" viewBox="0 0 600 170" width="100%" role="img" aria-label="elevation chart"></svg>
+  <div style="font-size:.85rem;color:var(--muted)">SNR along the pass (gaps = no usable beam or no satellite)</div>
+  <svg id="chart2" viewBox="0 0 600 120" width="100%" role="img" aria-label="SNR chart"></svg>
+
+  <div style="font-size:.85rem;color:var(--muted);margin-top:6px">Uploaded beam plans (30 s slots, colour = beam id; outlined = serving this phone now)</div>
+  <div class="plan" id="plan"></div>
+
+  <div style="font-size:.85rem;color:var(--muted);margin-top:8px">What the binary would print for an SMS at this time (radio part only):</div>
+  <div class="logline" id="log"></div>
+</div>
+<p class="sub">Try: farm at t = 110 with pre-compensation off (≈ −25 kHz residual ⇒ <code>DopplerResidual</code>); farm at t = 110 with a 20 km ephemeris error (≈ 70 µs ⇒ <code>TimingOutsideCp</code>), then the same at t = 60: near zenith the range error is second-order, so timing passes (≈ 0.6 µs), but the wrong velocity now leaves ≈ 1.6 kHz of Doppler residual, so <code>DopplerResidual</code> fires instead; any phone at t = 240 (the gap between passes); cabin anywhere (SNR about −2.5 dB).</p>
+
+<!-- ============================================================ -->
+<h2 id="arch">4. Architecture map (top-down)</h2>
+
+<h3>4.1 Type inventory</h3>
+<div class="callout lang"><b>Value or reference in Rust</b>Rust has no garbage-collected shared references by default. A type marked <code>Copy</code> is duplicated on assignment, like a Java <code>int</code> or a Python tuple of numbers. Anything else is <em>moved</em>: after <code>let b = a;</code> the old name <code>a</code> is dead, a compile error if used (E0382). Sharing is explicit, with a borrow (<code>&amp;T</code> read-only, <code>&amp;mut T</code> exclusive) checked at compile time. So "how a change spreads" here means: Copy values never spread; moved values have exactly one owner; the only mutable shared state lives behind <code>&amp;mut self</code> methods.</div>
+<table>
+<tr><th>Role</th><th>Type (file)</th><th>Job and key fields</th><th>Kind</th></tr>
+<tr><td rowspan="1">Trait (interface)</td><td><code>Service</code> (services.rs)</td><td><code>handle(&amp;mut self, ctx, payload) -&gt; Result&lt;CoreReply, ServiceError&gt;</code></td><td>trait; used as <code>Box&lt;dyn Service&gt;</code></td></tr>
+<tr><td rowspan="2">Implementors</td><td><code>SmsService</code></td><td>length and recipient checks; <code>next_receipt</code></td><td>owned in a Box, mutable counter</td></tr>
+<tr><td><code>EmergencyService</code></td><td>voice needs 3 dB SNR, text always OK; <code>next_receipt</code></td><td>owned in a Box, mutable counter</td></tr>
+<tr><td rowspan="3">Owners of state</td><td><code>Network</code> (network.rs)</td><td>owns <code>Vec&lt;Satellite&gt;</code>, <code>Gateway</code>, <code>CoreNetwork</code>, <code>Vec&lt;Ephemeris&gt;</code></td><td>unique owner, not Clone</td></tr>
+<tr><td><code>CoreNetwork</code></td><td><code>subscribers</code>, <code>pending</code>, <code>contexts</code> (BTreeMap), <code>services</code> (HashMap), <code>rng</code></td><td>unique owner, not Clone</td></tr>
+<tr><td><code>Satellite</code></td><td><code>truth</code> and <code>onboard_estimate</code> orbits, <code>array</code>, <code>plan: Vec&lt;PlanEntry&gt;</code></td><td>Clone, moved into Network</td></tr>
+<tr><td rowspan="2">Actors outside Network</td><td><code>Phone</code></td><td>imsi, private <code>sim_key</code>, location, <code>obstruction_db</code>, eirp</td><td>Clone; lent as <code>&amp;Phone</code></td></tr>
+<tr><td><code>World</code> (scenario.rs)</td><td><code>network</code> + <code>phones</code> side by side</td><td>unique owner</td></tr>
+<tr><td rowspan="5">Small value types</td><td><code>Vec3</code>, <code>GeoPoint</code>, <code>StateVector</code></td><td>positions, velocities</td><td><b>Copy</b></td></tr>
+<tr><td><code>CircularOrbit</code>, <code>Ephemeris</code></td><td>private orbit elements; <code>{sat, orbit}</code></td><td><b>Copy</b></td></tr>
+<tr><td><code>PhasedArray</code>, <code>ActiveBeam</code>, <code>Geometry</code>, <code>RadioPath</code></td><td>antenna model; a beam switched on now; slant/elevation/range rate; truth about the phone</td><td><b>Copy</b></td></tr>
+<tr><td><code>Cell</code>, <code>PlanEntry</code>, <code>Gateway</code></td><td>ground data; one 30 s beam instruction</td><td><b>Copy</b></td></tr>
+<tr><td><code>SatId</code>, <code>Imsi</code>, <code>CellId</code></td><td>newtype ids (<code>Imsi</code> validated, field private)</td><td><b>Copy</b></td></tr>
+<tr><td rowspan="3">Messages</td><td><code>Payload</code> (enum)</td><td>Attach, AuthResponse, Sms, EmergencyCall, EmergencyText</td><td>Clone, moved along the chain (holds Strings)</td></tr>
+<tr><td><code>UplinkBurst</code>, <code>RelayedFrame</code></td><td>payload + TA, freq offset, eirp; payload + <code>LinkReport</code></td><td>moved hop to hop</td></tr>
+<tr><td><code>LinkReport</code>, <code>CoreReply</code>, <code>Delivery</code></td><td>11 link measurements; core answer; both returned to caller</td><td>Clone</td></tr>
+<tr><td rowspan="2">Errors</td><td><code>ConfigError</code>, <code>LinkError</code>, <code>CoreError</code>, <code>NetworkError</code></td><td>closed <code>thiserror</code> enums, one per layer</td><td>enum values</td></tr>
+<tr><td><code>SmsError</code>, <code>EmergencyError</code>, <code>ServiceError</code></td><td>service errors, travel as <code>Box&lt;dyn Error + Send + Sync&gt;</code></td><td>boxed trait object</td></tr>
+</table>
+
+<h3>4.2 Relationship diagram (hierarchy)</h3>
+<div class="tree">
+<div class="box own"><span class="k">owns</span> <b>World</b> <a class="cite" href="../src/scenario.rs">scenario.rs:65-70</a>
+  <div class="box"><b>phones: Vec&lt;Phone&gt;</b> (farm, cabin, stranger, hiker, lisbon) <span class="sub">lent as <code>&amp;Phone</code> into <code>Network::uplink</code></span></div>
+  <div class="box own"><b>network: Network</b> <a class="cite" href="../src/network.rs">network.rs:22-27</a>
+    <div class="box"><b>satellites: Vec&lt;Satellite&gt;</b>, each owning <code>truth</code>, <code>onboard_estimate</code>, <code>PhasedArray::default()</code>, <code>plan: Vec&lt;PlanEntry&gt;</code> (moved in by <code>upload_plan</code> at network.rs:44)</div>
+    <div class="box"><b>gateway: Gateway</b> "Colorado GW"</div>
+    <div class="box"><b>ephemerides: Vec&lt;Ephemeris&gt;</b> (the predictions; truth = prediction + 150 m)</div>
+    <div class="box own"><b>core: CoreNetwork</b> <a class="cite" href="../src/core_network.rs">core_network.rs:61-70</a>
+      <div class="box trait"><span class="k">trait objects</span> <b>services: HashMap&lt;ServiceKind, Box&lt;dyn Service&gt;&gt;</b>
+        <div class="box">Sms → <b>SmsService</b> (created at core_network.rs:82)</div>
+        <div class="box">Emergency → <b>EmergencyService</b> (created at core_network.rs:83-86)</div>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+<p>Only one interface exists: <code>Service</code>. Where does the call <code>service.handle(..)</code> at core_network.rs:181-183 land? The map is filled in <code>CoreNetwork::new</code> (core_network.rs:82-86) and nobody else calls <code>register_service</code> in the crate, so at runtime <code>Sms</code> resolves to <code>SmsService</code> and <code>Emergency</code> to <code>EmergencyService</code>. The call goes through a vtable (dynamic dispatch), like a Java interface call.</p>
+
+<h3>4.3 Hidden sources of values</h3>
+<table>
+<tr><th>Value</th><th>Where it comes from</th><th>Which wins</th></tr>
+<tr><td>Antenna: 36 dBi, 3°, 60°, n = 1.3</td><td><code>impl Default for PhasedArray</code> satellite.rs:27-37, chosen in scenario.rs:158</td><td>Only source; no override in the scenario.</td></tr>
+<tr><td>Phone power −7 dBW, obstruction 0</td><td><code>Phone::new</code> phone.rs:43-52 sets <code>PHONE_EIRP_DBW</code> and 0.0</td><td><code>.under_trees(16.0)</code> (scenario.rs:175) overrides obstruction for the cabin only.</td></tr>
+<tr><td>All thresholds (25°, 10°, −6, 3 dB, 4.69 µs, 1.5 kHz)</td><td><code>pub const</code> in radio.rs:8-31</td><td>Global; one edit changes every check.</td></tr>
+<tr><td>Prediction error 150 m, onboard error 30 m</td><td>private consts scenario.rs:21-23</td><td>Applied once at build: truth = predicted + 150 m; onboard = truth + 30 m.</td></tr>
+<tr><td>Feeder delay</td><td>set to <code>0.0</code> by the satellite (satellite.rs:207)</td><td>Overwritten by <code>Gateway::receive</code> (ground.rs:145).</td></tr>
+<tr><td>Empty plan for a satellite with no slots</td><td><code>unwrap_or_default()</code> network.rs:44</td><td>An empty <code>Vec</code> means every relay fails with <code>NotInBeam</code>.</td></tr>
+<tr><td>Receipt numbers start at 1</td><td><code>#[derive(Default)]</code> gives <code>next_receipt: 0</code>; <code>take_receipt</code> pre-increments (services.rs:98-101)</td><td>Per service: SMS #1 and emergency text #1 both exist.</td></tr>
+<tr><td>Challenge numbers</td><td><code>CORE_SEED</code> scenario.rs:25 → xorshift</td><td>Fixed seed keeps stdout deterministic (an integration test runs the binary twice).</td></tr>
+</table>
+
+<h3>4.4 State and mutation</h3>
+<table>
+<tr><th>State</th><th>Created</th><th>Mutated</th><th>Read by / when</th></tr>
+<tr><td><code>Satellite.plan</code></td><td>empty, satellite.rs:92</td><td><code>upload_plan</code> satellite.rs:107-109, called once at network.rs:44 (build time)</td><td><code>active_beams</code> on every uplink; <code>plan()</code> for the header in main.rs:40</td></tr>
+<tr><td><code>CoreNetwork.subscribers</code></td><td>core_network.rs:76</td><td><code>provision</code> :91-93, from scenario.rs:198-200 (all but stranger)</td><td><code>challenge</code>, <code>authenticate</code></td></tr>
+<tr><td><code>CoreNetwork.pending</code></td><td>:77</td><td>insert in <code>challenge</code> :126; <code>remove</code> in <code>authenticate</code> :133-136 (even on a wrong answer)</td><td>AuthResponse handling</td></tr>
+<tr><td><code>CoreNetwork.contexts</code></td><td>:78</td><td>insert on successful auth :144; <code>serving_sat</code> rewritten on path switch :164-169, before the service runs</td><td><code>is_registered</code>; every service request</td></tr>
+<tr><td><code>XorShift64.state</code></td><td>seed, :38-47</td><td><code>next_u64</code> :50-56 per attach</td><td>challenge</td></tr>
+<tr><td><code>next_receipt</code> (each service)</td><td>Default 0</td><td><code>take_receipt</code> services.rs:98-101, success only</td><td>returned in <code>CoreReply::Delivered</code></td></tr>
+<tr><td><code>LinkReport.feeder_delay_s</code></td><td>0.0 at satellite.rs:207</td><td>ground.rs:145</td><td>printed by <code>main</code></td></tr>
+</table>
+<p>Nothing is global or static-mutable. Everything that changes lives inside <code>CoreNetwork</code> or the services, and is reached only through <code>&amp;mut self</code>.</p>
+
+<h3>4.5 Process flow: one SMS from <code>main</code> to stdout</h3>
+<ol class="flow">
+<li><code>main</code> → <code>scenario::build()</code> <span class="ty">returns <code>Result&lt;World, ConfigError&gt;</code>; <code>.context(..)?</code> turns it into <code>anyhow</code> (main.rs:11). Inside: <code>Network::new</code> runs <code>build_beam_plans</code> and moves each plan into its satellite.</span></li>
+<li><code>run_and_print</code> → <code>World::run_event(&amp;Event)</code> <span class="ty"><code>Action::Sms</code> becomes <code>Payload::Sms</code> (scenario.rs:91-94)</span></li>
+<li><code>Network::uplink</code> → <code>Phone::select_satellite</code> <span class="ty">→ <code>&amp;'a Ephemeris</code> or <code>LinkError::NoSatelliteInView</code>; <code>?</code> converts to <code>NetworkError::Link</code></span></li>
+<li><code>Phone::prepare_burst</code> <span class="ty">→ owned <code>UplinkBurst</code> (payload moved in)</span></li>
+<li><code>Satellite::relay_uplink</code> <span class="ty">burst moved in → <code>RelayedFrame</code> with a fresh <code>LinkReport</code>, or one of four <code>LinkError</code>s</span></li>
+<li><code>Gateway::receive</code> <span class="ty">frame moved in, <code>feeder_delay_s</code> written, moved out; or <code>FeederLinkDown</code></span></li>
+<li><code>CoreNetwork::handle</code> → <code>serve</code> → <code>Box&lt;dyn Service&gt;::handle</code> <span class="ty"><code>ServiceError</code> wrapped as <code>CoreError::Service</code>; <code>?</code> → <code>NetworkError::Core</code></span></li>
+<li>back in <code>main</code> <span class="ty"><code>Ok(Delivery)</code> printed via <code>Display</code> of <code>CoreReply</code> and <code>LinkReport</code>; <code>Err</code> converted to <code>anyhow::Error</code> and printed with <code>{:#}</code> (whole chain)</span></li>
+</ol>
+
+<h3>4.6 Trace one value: the cabin's 16 dB of trees</h3>
+<p>This one number explains the demo's main story (text works, voice does not).</p>
+<ol class="flow">
+<li>Set: <code>.under_trees(16.0)</code> <span class="ty">scenario.rs:175</span></li>
+<li>Stored in the private field by a consuming builder <span class="ty">phone.rs:55-58</span></li>
+<li>Exposed only as physics truth via <code>radio_path()</code> <span class="ty">phone.rs:71-76</span></li>
+<li>Passed to the satellite by <code>Network::uplink</code> <span class="ty">network.rs:87: <code>sat.relay_uplink(t_s, &amp;phone.radio_path(), burst)</code></span></li>
+<li>Added to losses <span class="ty">satellite.rs:163: <code>MISC_LOSS_DB + path.obstruction_db</code> = 18 dB</span></li>
+<li>Subtracted in the SNR sum <span class="ty">radio.rs:80-84 → ≈ −2.2 dB, passes the −6 dB text gate (satellite.rs:165)</span></li>
+<li>Carried in <code>LinkReport.snr_db</code> into the core's <code>ServiceContext</code> <span class="ty">satellite.rs:201; core_network.rs:171-176</span></li>
+<li>Compared with <code>MIN_SNR_VOICE_DB</code> <span class="ty">services.rs:138-145 → <code>EmergencyError::VoiceNotSupported</code>, boxed</span></li>
+<li>Wrapped and lifted <span class="ty">core_network.rs:183 (<code>CoreError::Service</code>), network.rs:93 (<code>?</code> via <code>#[from]</code>)</span></li>
+<li>Found by type and acted on <span class="ty">main.rs:83 and 92-96 (<code>downcast_ref::&lt;EmergencyError&gt;</code>) → fallback text at main.rs:99-111</span></li>
+</ol>
+
+<h3>4.7 Error chain (structure diagram)</h3>
+<div class="tree">
+<div class="box"><span class="k">main (anyhow)</span> <b>anyhow::Error</b> printed with <code>{:#}</code>
+  <div class="box"><span class="k">thiserror</span> <b>NetworkError</b> "core network rejected the request" <span class="sub">— <code>Core(#[from] CoreError)</code>, <code>Link(#[from] LinkError)</code></span>
+    <div class="box"><span class="k">thiserror</span> <b>CoreError::Service</b> "emergency service refused the request" <span class="sub">— <code>#[source] source: ServiceError</code></span>
+      <div class="box trait"><span class="k">Box&lt;dyn Error + Send + Sync&gt;</span> <b>EmergencyError::VoiceNotSupported</b> "voice needs 3.0 dB SNR, link has -2.2 dB"</div>
+    </div>
+  </div>
+</div>
+</div>
+<p>Each wrapper has a fixed message and exposes the inner error through <code>source()</code>; it never repeats the inner text (GRILL Q17), so <code>{:#}</code> prints each fact once, joined by <code>": "</code>. A test guards that rule (error.rs, <code>service_error_text_appears_once_in_the_chain</code>).</p>
+
+<!-- ============================================================ -->
+<h2 id="walk">5. Code walkthrough</h2>
+<p class="sub">Trivial parts in one line: <code>lib.rs</code> declares 13 modules plus a <code>#[cfg(test)]</code> helper module; <code>ids.rs</code> wraps numbers in newtypes with <code>Display</code>; <code>geo.rs</code> is a 3-D vector with operator overloading (<code>impl Add for Vec3</code> is Python's <code>__add__</code>).</p>
+
+<h3>5.1 Orbit state from Kepler's law</h3>
+<p class="cite"><a href="../src/orbit.rs">orbit.rs:90-103</a></p>
+<pre><code>    /// Position and velocity at `t_s` seconds after the scenario epoch.
+    pub fn state_at(&amp;self, t_s: f64) -&gt; StateVector {
+        let u = self.arg_lat_epoch_rad + self.mean_motion_rad_s * t_s;
+        // P points at the ascending node, Q is 90 degrees ahead of it within the orbit plane.
+        let (sin_o, cos_o) = self.raan_rad.sin_cos();
+        let (sin_i, cos_i) = self.inclination_rad.sin_cos();
+        let p = Vec3::new(cos_o, sin_o, 0.0);
+        let q = Vec3::new(-sin_o * cos_i, cos_o * cos_i, sin_i);
+        let (sin_u, cos_u) = u.sin_cos();
+        StateVector {
+            position: (p * cos_u + q * sin_u) * self.radius_m,
+            velocity: (p * -sin_u + q * cos_u) * (self.radius_m * self.mean_motion_rad_s),
+        }
+    }</code></pre>
+<p>The satellite position is the orbit radius times a unit vector rotating in the orbit plane at angular rate <code>n = sqrt(μ/r³)</code> (≈ 5 730 s per revolution at 550 km). <code>P</code> points at the ascending node, <code>Q</code> is 90° ahead. Velocity is the derivative.</p>
+<div class="callout lang"><b>Language note</b><code>&amp;self</code> is Python's <code>self</code> but read-only, like a Java method on an immutable object. <code>let (sin_o, cos_o) = x.sin_cos();</code> destructures a tuple, the same as Python <code>a, b = f()</code>. Methods on <code>f64</code> (<code>.sin()</code>, <code>.to_radians()</code>) replace <code>Math.sin</code>. The last expression without a semicolon is the return value.</div>
+<p class="cite"><a href="../src/orbit.rs">orbit.rs:82-88</a></p>
+<pre><code>    /// Copy of this orbit with the satellite displaced along its track by `error_m` metres.
+    /// Takes `self` by value: the type is `Copy`, so the caller keeps its original.
+    pub fn with_along_track_error(mut self, error_m: f64) -&gt; Self {
+        // Arc length = radius * angle, so a distance maps to a phase shift of error / radius.
+        self.arg_lat_epoch_rad += error_m / self.radius_m;
+        self
+    }</code></pre>
+<div class="callout lang"><b>Language note: <code>mut self</code> on a <code>Copy</code> type</b>The method takes the orbit <em>by value</em>, changes its own copy and returns it. Because <code>CircularOrbit</code> is <code>Copy</code>, the caller's original is untouched and still usable, like passing a Java primitive or a Python immutable tuple. The scenario uses this twice: truth = prediction + 150 m, onboard = truth + 30 m.</div>
+
+<h3>5.2 Radio physics: the link budget</h3>
+<p class="cite"><a href="../src/radio.rs">radio.rs:44-84</a></p>
+<pre><code>/// Slant range, elevation and range rate of `sat` as seen from the static point `ground`.
+///
+/// range_rate = (sat.pos - ground) . sat.vel / |sat.pos - ground|; the ground velocity is zero
+/// because the Earth does not rotate in this model.
+/// The caller guarantees `ground != sat.position`: the slant range is a divisor.
+pub fn geometry(ground: Vec3, sat: &amp;StateVector) -&gt; Geometry {
+    let line_of_sight = sat.position - ground;
+    let slant_range_m = line_of_sight.norm();
+    Geometry {
+        slant_range_m,
+        elevation_deg: elevation_deg(ground, sat.position),
+        range_rate_m_s: line_of_sight.dot(sat.velocity) / slant_range_m,
+    }
+}
+
+/// Doppler shift the receiver sees, in Hz: negative while the distance grows.
+pub fn doppler_hz(range_rate_m_s: f64) -&gt; f64 {
+    -range_rate_m_s / SPEED_OF_LIGHT_M_S * CARRIER_HZ
+}
+
+/// Free-space path loss in dB: 20 log10(4 pi d f / c).
+pub fn fspl_db(distance_m: f64) -&gt; f64 {
+    20.0 * (4.0 * std::f64::consts::PI * distance_m * CARRIER_HZ / SPEED_OF_LIGHT_M_S).log10()
+}
+
+/// Thermal noise power in dBW for a receiver at `temp_k` over `bandwidth_hz`.
+pub fn noise_dbw(temp_k: f64, bandwidth_hz: f64) -&gt; f64 {
+    BOLTZMANN_DBW_PER_K_HZ + 10.0 * temp_k.log10() + 10.0 * bandwidth_hz.log10()
+}
+
+/// Time for a radio signal to cover `distance_m`, in seconds.
+pub fn one_way_delay_s(distance_m: f64) -&gt; f64 {
+    distance_m / SPEED_OF_LIGHT_M_S
+}
+
+/// Uplink SNR in dB: eirp - path loss + receive gain - losses - noise.
+pub fn uplink_snr_db(eirp_dbw: f64, distance_m: f64, rx_gain_dbi: f64, losses_db: f64) -&gt; f64 {
+    eirp_dbw - fspl_db(distance_m) + rx_gain_dbi
+        - losses_db
+        - noise_dbw(SAT_NOISE_TEMP_K, UL_BANDWIDTH_HZ)
+}</code></pre>
+<p>Every formula is one line, and the functions are pure, so they test like Python helpers. <code>geometry</code> takes the ground point by value (<code>Vec3</code> is Copy) and the state by reference (<code>&amp;StateVector</code>), which is only a style choice for a 48-byte struct.</p>
+<div class="callout"><b>Check against SPEC §7</b>FSPL(550 km) = 152.83 dB, noise(500 K, 1.08 MHz) = −141.28 dBW, zenith SNR = −7 − 152.83 + 36 − 2 + 141.28 = 15.45 dB. The page's demo recomputes these at load and shows them here: <span id="sanity">…</span></div>
+
+<h3>5.3 The phone: TA and Doppler pre-compensation from predictions only</h3>
+<p class="cite"><a href="../src/phone.rs">phone.rs:78-115</a></p>
+<pre><code>    /// Picks the ephemeris with the highest PREDICTED elevation, which must reach
+    /// `MIN_ELEVATION_DEG`; otherwise no satellite is usable. The returned reference borrows from
+    /// `ephemerides`, not from `self`, hence the explicit lifetime.
+    pub fn select_satellite&lt;'a&gt;(
+        &amp;self,
+        t_s: f64,
+        ephemerides: &amp;'a [Ephemeris],
+    ) -&gt; Result&lt;&amp;'a Ephemeris, LinkError&gt; {
+        let ground = self.location.to_ecef();
+        ephemerides
+            .iter()
+            .map(|eph| {
+                (
+                    eph,
+                    geometry(ground, &amp;eph.orbit.state_at(t_s)).elevation_deg,
+                )
+            })
+            .filter(|(_, elevation_deg)| *elevation_deg &gt;= MIN_ELEVATION_DEG)
+            .max_by(|a, b| a.1.total_cmp(&amp;b.1))
+            .map(|(eph, _)| eph)
+            .ok_or(LinkError::NoSatelliteInView {
+                min_elevation_deg: MIN_ELEVATION_DEG,
+            })
+    }
+
+    /// Builds a burst the way a real UE would: timing advance = round trip to the PREDICTED
+    /// satellite position, frequency offset = minus the predicted Doppler. Only the ephemeris and
+    /// the phone's own position are used, never the satellite's true state.
+    pub fn prepare_burst(&amp;self, t_s: f64, eph: &amp;Ephemeris, payload: Payload) -&gt; UplinkBurst {
+        let g = geometry(self.location.to_ecef(), &amp;eph.orbit.state_at(t_s));
+        UplinkBurst {
+            imsi: self.imsi,
+            payload,
+            timing_advance_s: 2.0 * one_way_delay_s(g.slant_range_m),
+            freq_offset_hz: -doppler_hz(g.range_rate_m_s),
+            eirp_dbw: self.eirp_dbw,
+        }
+    }</code></pre>
+<div class="callout lang"><b>Language note: the explicit lifetime <code>'a</code></b>The function returns a reference into <code>ephemerides</code>. Rust has to know which input the output borrows from; with two reference inputs (<code>&amp;self</code> and the slice) its default would pick <code>self</code>, which is wrong here. <code>'a</code> says "the result lives as long as the slice". TypeScript and Java have no equivalent: there, returning an element of an array is always safe because the GC keeps it alive.</div>
+<div class="callout lang"><b>Language note: iterator chain and <code>Result</code></b><code>.iter().map().filter().max_by().map().ok_or(..)</code> is a lazy pipeline like Java Streams. <code>max_by</code> gives an <code>Option</code> (TS <code>T | undefined</code>), and <code>ok_or</code> turns "none" into a typed error instead of an exception. <code>total_cmp</code> is needed because <code>f64</code> is not totally ordered (NaN), so Rust will not let you call <code>max()</code> on floats.</div>
+
+<h3>5.4 The NOC beam plan, built on the ground</h3>
+<p class="cite"><a href="../src/ground.rs">ground.rs:55-96</a></p>
+<pre><code>pub fn build_beam_plans(
+    cells: &amp;[Cell],
+    ephemerides: &amp;[Ephemeris],
+    horizon_s: f64,
+) -&gt; BTreeMap&lt;SatId, Vec&lt;PlanEntry&gt;&gt; {
+    let mut plans: BTreeMap&lt;SatId, Vec&lt;PlanEntry&gt;&gt; = BTreeMap::new();
+    let slot_count = (horizon_s / SLOT_S).ceil() as u32;
+
+    for slot in 0..slot_count {
+        let start_s = f64::from(slot) * SLOT_S;
+        let end_s = start_s + SLOT_S;
+        // How many beams each satellite has already used in this slot.
+        let mut beams_used: BTreeMap&lt;SatId, u8&gt; = BTreeMap::new();
+
+        for cell in cells {
+            let ground = cell.center.to_ecef();
+            let elevation_at =
+                |eph: &amp;Ephemeris, t_s: f64| elevation_deg(ground, eph.orbit.state_at(t_s).position);
+
+            let best = ephemerides
+                .iter()
+                .filter(|eph| {
+                    elevation_at(eph, start_s) &gt;= MIN_ELEVATION_DEG
+                        &amp;&amp; elevation_at(eph, end_s) &gt;= MIN_ELEVATION_DEG
+                })
+                .max_by(|a, b| elevation_at(a, start_s).total_cmp(&amp;elevation_at(b, start_s)));
+
+            if let Some(eph) = best {
+                let used = beams_used.entry(eph.sat).or_insert(0);
+                plans.entry(eph.sat).or_default().push(PlanEntry {
+                    start_s,
+                    end_s,
+                    beam_id: *used,
+                    cell: cell.id,
+                    target: cell.center,
+                });
+                *used += 1;
+            }
+        }
+    }
+    plans
+}</code></pre>
+<p>For every 30 s slot and every cell, pick the satellite with the highest predicted elevation among those above 25° at <em>both</em> ends of the slot (GRILL Q23: elevation over a pass has one peak, so its minimum over a slot is at an end). <code>beam_id</code> is the cell's index within that satellite's slot. Output for the scenario: LEO-1 serves cell-1 for 0–180 s, LEO-2 for 330–570 s, nothing in between.</p>
+<div class="callout lang"><b>Language note: the entry API</b><code>map.entry(k).or_insert(0)</code> returns a <code>&amp;mut u8</code> into the map, so <code>*used += 1</code> updates it in place: Python's <code>d.setdefault(k, 0)</code> plus a mutable handle. <code>BTreeMap</code> is a sorted map (Java <code>TreeMap</code>), used everywhere output order matters so the run is deterministic.</div>
+
+<h3>5.5 Onboard steering and the four relay checks</h3>
+<p class="cite"><a href="../src/satellite.rs">satellite.rs:121-138</a></p>
+<pre><code>    pub fn active_beams(&amp;self, t_s: f64) -&gt; impl Iterator&lt;Item = ActiveBeam&gt; {
+        // Positions are `Copy`, so the closures below take their own copy and only `self.plan`
+        // stays borrowed.
+        let believed_position = self.onboard_estimate.state_at(t_s).position;
+        let true_position = self.truth.state_at(t_s).position;
+        self.plan
+            .iter()
+            .filter(move |entry| entry.is_active(t_s))
+            .map(move |entry| {
+                let boresight = (entry.target.to_ecef() - believed_position).unit();
+                ActiveBeam {
+                    beam_id: entry.beam_id,
+                    cell: entry.cell,
+                    boresight,
+                    scan_deg: boresight.angle_between_deg(-true_position),
+                }
+            })
+    }</code></pre>
+<div class="callout lang"><b>Language note: <code>impl Iterator</code> and <code>move</code> closures</b>The return type says "some iterator of <code>ActiveBeam</code>", without naming the concrete type (similar to returning a TS <code>Iterable&lt;ActiveBeam&gt;</code>, but resolved at compile time with no boxing). The iterator still borrows <code>self.plan</code>; in edition 2024 that capture is implied, so no <code>+ '_</code> is needed. <code>move</code> makes the closures copy <code>t_s</code> and <code>believed_position</code> in, so they do not borrow locals that die when the function returns.</div>
+<p class="cite"><a href="../src/satellite.rs">satellite.rs:140-190</a></p>
+<pre><code>    /// Relays a burst if the link allows it. Checks, in order: in a beam (and scannable), then
+    /// SNR &gt;= `MIN_SNR_TEXT_DB`, then |timing residual| &lt;= cyclic prefix, then |Doppler
+    /// residual| &lt;= `MAX_FREQ_ERROR_HZ`. Physics uses the TRUTH position, never the estimate.
+    pub fn relay_uplink(
+        &amp;self,
+        t_s: f64,
+        path: &amp;RadioPath,
+        burst: UplinkBurst,
+    ) -&gt; Result&lt;RelayedFrame, LinkError&gt; {
+        let state = self.truth.state_at(t_s);
+        let to_phone = path.phone_position - state.position;
+
+        // 1. Pick the in-beam, scannable active beam closest to its centre.
+        let (beam, off_axis_deg) = self
+            .active_beams(t_s)
+            .map(|beam| (beam, beam.boresight.angle_between_deg(to_phone)))
+            .filter(|(beam, off)| self.array.in_beam(*off) &amp;&amp; self.array.can_scan(beam.scan_deg))
+            .min_by(|a, b| a.1.total_cmp(&amp;b.1))
+            .ok_or(LinkError::NotInBeam { sat: self.id })?;
+
+        // 2. Enough SNR for the most robust service?
+        let geo = geometry(path.phone_position, &amp;state);
+        let gain_dbi = self.array.gain_dbi(off_axis_deg, beam.scan_deg);
+        let losses_db = MISC_LOSS_DB + path.obstruction_db;
+        let snr_db = uplink_snr_db(burst.eirp_dbw, geo.slant_range_m, gain_dbi, losses_db);
+        if snr_db &lt; MIN_SNR_TEXT_DB {
+            return Err(LinkError::SnrTooLow {
+                snr_db,
+                required_db: MIN_SNR_TEXT_DB,
+            });
+        }
+
+        // 3. Did the burst land inside the cyclic prefix? Residual = true round trip - TA.
+        let timing_residual_s =
+            2.0 * geo.slant_range_m / SPEED_OF_LIGHT_M_S - burst.timing_advance_s;
+        if timing_residual_s.abs() &gt; CYCLIC_PREFIX_S {
+            return Err(LinkError::TimingOutsideCp {
+                residual_us: timing_residual_s.abs() * 1e6,
+                limit_us: CYCLIC_PREFIX_S * 1e6,
+            });
+        }
+
+        // 4. Is the carrier close enough after the phone's pre-compensation?
+        let doppler = doppler_hz(geo.range_rate_m_s);
+        let doppler_residual_hz = doppler + burst.freq_offset_hz;
+        if doppler_residual_hz.abs() &gt; MAX_FREQ_ERROR_HZ {
+            return Err(LinkError::DopplerResidual {
+                residual_hz: doppler_residual_hz.abs(),
+                limit_hz: MAX_FREQ_ERROR_HZ,
+            });
+        }</code></pre>
+<p>Order matters and is pinned by a test (<code>checks_run_in_order_snr_before_doppler</code>). Physics always uses <code>self.truth</code>; only the beam pointing uses the onboard estimate. Two tests at t = 110 s make the later checks fail for real (satellite.rs:405-425): a 20 km ephemeris error ⇒ <code>TimingOutsideCp</code> (≈ 70 µs), no pre-compensation ⇒ <code>DopplerResidual</code> (≈ 25 kHz). You can reproduce both in the demo.</p>
+<div class="callout lang"><b>Language note: <code>?</code> and early return</b><code>.ok_or(LinkError::NotInBeam{..})?</code> means "if none, return this error from the whole function". It is Rust's replacement for throwing, but the error type is in the signature (<code>Result&lt;RelayedFrame, LinkError&gt;</code>), like a Java checked exception that you cannot forget to declare. <code>burst: UplinkBurst</code> is taken by value: the burst is <em>moved</em> into the satellite, and its payload moves on into the <code>RelayedFrame</code> without a copy.</div>
+
+<h3>5.6 Wiring the chain, and where the borrow checker bites</h3>
+<p class="cite"><a href="../src/network.rs">network.rs:64-95</a></p>
+<pre><code>    /// Sends `payload` from `phone` through the whole chain: select a satellite, prepare the
+    /// burst, relay it, pass the gateway, then let the core handle it.
+    ///
+    /// Borrowing: `sat` borrows `self.satellites` and `eph` borrows `self.ephemerides`, while
+    /// `self.core.handle` needs `&amp;mut self.core`. The satellite borrow ends at the owned
+    /// `RelayedFrame` and the `Copy` `StateVector`: `sat` is not used after `truth_state`
+    /// (non-lexical lifetimes end a borrow at its last use). The borrows also touch different
+    /// fields, which the compiler allows. What would NOT compile is calling a `&amp;self` method of
+    /// `Network` while `self.core` is borrowed mutably: such a method borrows the whole struct.
+    pub fn uplink(
+        &amp;mut self,
+        t_s: f64,
+        phone: &amp;Phone,
+        payload: Payload,
+    ) -&gt; Result&lt;Delivery, NetworkError&gt; {
+        let eph = phone.select_satellite(t_s, &amp;self.ephemerides)?;
+        let burst = phone.prepare_burst(t_s, eph, payload);
+
+        let sat = self
+            .satellites
+            .iter()
+            .find(|s| s.id() == eph.sat)
+            .ok_or(NetworkError::UnknownSatellite(eph.sat))?;
+        let frame = sat.relay_uplink(t_s, &amp;phone.radio_path(), burst)?;
+        let sat_state = sat.truth_state(t_s);
+        // The satellite borrow ends here (see the doc comment above).
+
+        let frame = self.gateway.receive(eph.sat, &amp;sat_state, frame)?;
+        let link = frame.link.clone();
+        let reply = self.core.handle(frame)?;
+        Ok(Delivery { reply, link })
+    }</code></pre>
+<div class="callout lang"><b>Language note: disjoint field borrows</b><code>sat</code> is a shared borrow of <code>self.satellites</code>; <code>self.core.handle</code> needs an exclusive borrow of <code>self.core</code>. Different fields, so both are fine. A helper like <code>fn satellite(&amp;self, id) -&gt; &amp;Satellite</code> would borrow <em>all</em> of <code>self</code>, and the call to <code>self.core.handle</code> would then fail with E0502 (cannot borrow as mutable because it is also borrowed as immutable). In Java or Python both would just be references to the same object; Rust forbids the aliasing that could let one call invalidate what the other holds. The same reasoning keeps <code>Phone</code>s outside <code>Network</code> and the event list outside <code>World</code> (GRILL Q19).</div>
+
+<h3>5.7 The core: registration, path switch, pluggable services</h3>
+<p class="cite"><a href="../src/core_network.rs">core_network.rs:105-118</a></p>
+<pre><code>    /// Processes one frame that came through the gateway.
+    pub fn handle(&amp;mut self, frame: RelayedFrame) -&gt; Result&lt;CoreReply, CoreError&gt; {
+        let imsi = frame.imsi;
+        // Listing every variant (no wildcard) means a new `Payload` variant will not compile until
+        // someone decides what the core does with it.
+        match &amp;frame.payload {
+            Payload::AttachRequest =&gt; self.challenge(imsi),
+            Payload::AuthResponse { res } =&gt; self.authenticate(imsi, *res, frame.link.sat),
+            Payload::Sms { .. } =&gt; self.serve(ServiceKind::Sms, frame),
+            Payload::EmergencyCall { .. } | Payload::EmergencyText { .. } =&gt; {
+                self.serve(ServiceKind::Emergency, frame)
+            }
+        }
+    }</code></pre>
+<p class="cite"><a href="../src/core_network.rs">core_network.rs:154-184</a></p>
+<pre><code>    fn serve(&amp;mut self, kind: ServiceKind, frame: RelayedFrame) -&gt; Result&lt;CoreReply, CoreError&gt; {
+        let imsi = frame.imsi;
+        let registered = self.is_registered(imsi);
+        // Emergency traffic is "limited service": allowed without registration.
+        if !registered &amp;&amp; !frame.payload.is_emergency() {
+            return Err(CoreError::NotRegistered(imsi));
+        }
+
+        // Moving to a new satellite only updates the context; no re-authentication.
+        let mut path_switched_from = None;
+        if let Some(ctx) = self.contexts.get_mut(&amp;imsi)
+            &amp;&amp; ctx.serving_sat != frame.link.sat
+        {
+            path_switched_from = Some(ctx.serving_sat);
+            ctx.serving_sat = frame.link.sat;
+        }
+
+        let ctx = ServiceContext {
+            imsi,
+            registered,
+            link: frame.link,
+            path_switched_from,
+        };
+        let service = self
+            .services
+            .get_mut(&amp;kind)
+            .ok_or(CoreError::NoService(kind))?;
+        service
+            .handle(&amp;ctx, &amp;frame.payload)
+            .map_err(|source| CoreError::Service { kind, source })
+    }</code></pre>
+<div class="callout lang"><b>Language note: exhaustive <code>match</code> and let-chains</b>The <code>match</code> on <code>Payload</code> lists every variant with no <code>_</code> arm, so adding a sixth variant will not compile until the core handles it (a TS discriminated union with <code>never</code> checking gives the same guarantee). <code>if let Some(ctx) = .. &amp;&amp; cond</code> is an edition-2024 let-chain: bind and test in one condition. <code>.map_err(|source| CoreError::Service { kind, source })</code> wraps the boxed service error without losing it.</div>
+<p class="cite"><a href="../src/services.rs">services.rs:43-51</a></p>
+<pre><code>/// A service the core network can dispatch a payload to.
+pub trait Service {
+    /// Handles one payload. Errors are boxed so each service can use its own error type.
+    fn handle(
+        &amp;mut self,
+        ctx: &amp;ServiceContext,
+        payload: &amp;Payload,
+    ) -&gt; Result&lt;CoreReply, ServiceError&gt;;
+}</code></pre>
+<p class="cite"><a href="../src/services.rs">services.rs:131-150</a></p>
+<pre><code>impl Service for EmergencyService {
+    fn handle(
+        &amp;mut self,
+        ctx: &amp;ServiceContext,
+        payload: &amp;Payload,
+    ) -&gt; Result&lt;CoreReply, ServiceError&gt; {
+        match payload {
+            Payload::EmergencyCall { .. } if ctx.link.snr_db &gt;= MIN_SNR_VOICE_DB =&gt; {
+                Ok(CoreReply::EmergencyConnected { psap: "PSAP (toy)" })
+            }
+            Payload::EmergencyCall { .. } =&gt; Err(EmergencyError::VoiceNotSupported {
+                snr_db: ctx.link.snr_db,
+                required_db: MIN_SNR_VOICE_DB,
+            }
+            .into()),
+            Payload::EmergencyText { .. } =&gt; Ok(CoreReply::Delivered {
+                receipt: take_receipt(&amp;mut self.next_receipt),
+                path_switched_from: ctx.path_switched_from,
+            }),
+            _ =&gt; Err("unsupported payload".into()),</code></pre>
+<div class="callout lang"><b>Language note: trait objects and boxed errors</b><code>trait Service</code> is a Java interface; <code>Box&lt;dyn Service&gt;</code> is "a heap object of some class implementing it". <code>ServiceError = Box&lt;dyn std::error::Error + Send + Sync&gt;</code> lets each service bring its own error enum, and <code>.into()</code> does the boxing. <code>Send + Sync</code> promises the error can cross threads; <code>anyhow</code> requires it, so without it <code>NetworkError</code> could not become an <code>anyhow::Error</code>. Match guards (<code>Payload::EmergencyCall { .. } if snr &gt;= 3.0</code>) put the SNR rule inside the pattern.</div>
+
+<h3>5.8 Errors and the fallback in <code>main</code></h3>
+<p class="cite"><a href="../src/error.rs">error.rs:99-108</a></p>
+<pre><code>    /// The service ran and refused. The message does not repeat the source's text: `{:#}`
+    /// prints the whole chain, so repeating it would show it twice.
+    #[error("{kind} service refused the request")]
+    Service {
+        /// Which service refused.
+        kind: ServiceKind,
+        /// The service's own error, boxed; downcast it to get the concrete type back.
+        #[source]
+        source: ServiceError,
+    },</code></pre>
+<p class="cite"><a href="../src/main.rs">main.rs:69-111</a></p>
+<pre><code>/// Runs one event and prints its line. Errors never abort the run.
+fn run_and_print(world: &amp;mut World, event: &amp;Event) {
+    print!(
+        "t={}s {} {} -&gt; ",
+        event.t_s,
+        event.phone,
+        action_label(&amp;event.action)
+    );
+    match world.run_event(event) {
+        Ok(delivery) =&gt; print_ok(&amp;delivery),
+        Err(err) =&gt; {
+            // No `.context` here: the `t=... phone action` prefix already says what was attempted.
+            let err = anyhow::Error::from(err);
+            println!("ERR {err:#}");
+            if matches!(event.action, Action::EmergencyCall) &amp;&amp; voice_refused(&amp;err) {
+                emergency_text_fallback(world, event);
+            }
+        }
+    }
+}
+
+/// True if the error chain contains `EmergencyError::VoiceNotSupported`. The emergency service's
+/// error is boxed inside `CoreError`, but it is still a link in the chain, so we find it by type.
+fn voice_refused(err: &amp;anyhow::Error) -&gt; bool {
+    err.chain()
+        .find_map(|e| e.downcast_ref::&lt;EmergencyError&gt;())
+        .is_some_and(|e| matches!(e, EmergencyError::VoiceNotSupported { .. }))
+}
+
+/// Retries a refused emergency call as a text at the same time; text needs far less SNR.
+fn emergency_text_fallback(world: &amp;mut World, call: &amp;Event) {
+    let text = Event {
+        t_s: call.t_s,
+        phone: call.phone,
+        action: Action::EmergencyText {
+            body: EMERGENCY_FALLBACK_TEXT,
+        },
+    };
+    print!("   -&gt; FALLBACK emergency text: ");
+    match world.run_event(&amp;text) {
+        Ok(delivery) =&gt; print_ok(&amp;delivery),
+        Err(err) =&gt; println!("ERR {:#}", anyhow::Error::from(err)),
+    }</code></pre>
+<div class="callout lang"><b>Language note: downcasting through a chain</b><code>err.chain()</code> iterates the error and each <code>source()</code> below it, like walking Java's <code>getCause()</code>. <code>downcast_ref::&lt;EmergencyError&gt;()</code> is a checked <code>instanceof</code> plus cast that returns an <code>Option</code>. It works because <code>CoreError::Service</code> exposes the box via <code>#[source]</code>; with <code>#[error(transparent)]</code> the service error would become the message instead of a separate link (GRILL Q18). Library code uses <code>thiserror</code> (closed enums callers can match); only the binary uses <code>anyhow</code> (report and add context).</div>
+
+<!-- ============================================================ -->
+<h2 id="quiz">6. Quiz</h2>
+<p class="sub">Click an answer; the explanation appears immediately.</p>
+<div id="quizbox"></div>
+
+<!-- ============================================================ -->
+<h2 id="review">7. Code review</h2>
+<p>Every layer got two independent reviewers: <b>Standards</b> (code quality against <code>docs/agents/standards.md</code>) and <b>Spec</b> (does it do what SPEC/TICKETS say). The implementer fixed, the same reviewers confirmed, up to three rounds. The orchestrator made each fix-or-leave call; those calls are open for the repo owner to overrule. Summaries are from <code>code review/2026-12-15-d2d-demo.md</code> and <code>.scratch/d2d-demo/ORCHESTRATION.md</code>; findings keep their original IDs and axes and are not reranked.</p>
+
+<div class="callout warn"><b>Open decision for you: P1, size</b><code>src/</code> is 3 438 lines (≈ 2 030 code + doc comments, ≈ 1 410 in-file tests) against a ≈ 1 200–1 350 planning budget. The orchestrator accepted the overage and recorded it in SPEC §10 instead of trimming, because trimming would remove tests and docs a learner needs. If you overrule it, the suggested first targets are <code>satellite.rs</code> and <code>core_network.rs</code>.</div>
+
+<h3>Layer 1: T1–T4 (ids, geo, orbit, radio, messages, satellite). Clean after round 2, 46 tests.</h3>
+<div class="review"><h4>Standards</h4>
+<p>No must-fix or should-fix; 2 nits; tooling clean.</p>
+<ul>
+<li><b>S1</b> (nit) <span class="badge fixed">fixed</span> <code>geometry</code> divides by slant range; the "ground ≠ satellite" precondition was undocumented (radio.rs). Fixed with a doc line in 544d529.</li>
+<li><b>S2</b> (nit) <span class="badge left">left</span> numbered step comments in <code>relay_uplink</code> say what, not why. Left: they help a learner follow the four checks; the reviewer agreed.</li>
+</ul></div>
+<div class="review"><h4>Spec</h4>
+<p>Every T1–T4 acceptance item implemented and tested; §7 numbers hand-checked (7.47 dB at 30°, 5.88 dB at 25°). 0 must-fix, 0 should-fix, 3 nits.</p>
+<ul>
+<li><b>P1</b> (nit) <span class="badge fixed">fixed</span> no test proved the order of the relay checks → test added (covers SNR before Doppler only; accepted).</li>
+<li><b>P2</b> (nit) <span class="badge fixed">fixed</span> no test for the §7 30° / 25° rows → added.</li>
+<li><b>P3</b> (nit) <span class="badge fixed">fixed</span> NaN altitude got through <code>CircularOrbit::new</code> → <code>is_finite</code> guard.</li>
+</ul></div>
+
+<h3>Layer 2: T5–T7 (ground, phone, services, core, network). Clean after round 3, 91 tests.</h3>
+<div class="review"><h4>Standards</h4>
+<p>Round 1: 0 must-fix, 3 should-fix, 4 nits. Round 2 added S8, S9.</p>
+<ul>
+<li><b>S1, S2</b> (should-fix) <span class="badge fixed">fixed</span> an 11-field <code>LinkReport</code> literal and the scenario fixtures were copied across tests → shared <code>test_util</code> (<code>sample_link</code>, <code>leo_1</code>, <code>CELL_1</code>, <code>sms</code>).</li>
+<li><b>S3</b> (should-fix, same as Spec P2) <span class="badge fixed">fixed</span> a wildcard arm in <code>CoreNetwork::handle</code> treated any non-service payload as attach → exhaustive match.</li>
+<li><b>S4a</b> (nit) <span class="badge fixed">fixed</span> doc claimed <code>DefaultHasher</code> is stable → now says "stable within one toolchain only".</li>
+<li><b>S4b</b> (nit) <span class="badge reverted">fixed, then reverted</span> change the services <code>HashMap</code> to <code>BTreeMap</code>. Applied in d0a3f8a; Spec P5 showed it contradicted GRILL Q20 and SPEC §6.11, which keep a lookup-only <code>HashMap</code> on purpose to teach HashMap vs BTreeMap. Reverted in 406a358.</li>
+<li><b>S5</b> (nit) <span class="badge fixed">fixed</span> <code>Debug</code> formatting of <code>ServiceKind</code> in error text → <code>Display</code>.</li>
+<li><b>S6</b> (nit) <span class="badge reverted">fixed, then partly reverted</span> move the borrow note out of public rustdoc on <code>Network::uplink</code>. Applied in d0a3f8a; Spec P6 pointed out T7 explicitly requires that note in the doc comment. Restored to <code>///</code> in 406a358.</li>
+<li><b>S7</b> (nit) <span class="badge fixed">fixed</span> derived <code>Debug</code> on <code>Phone</code> printed <code>sim_key</code> → hand-written <code>Debug</code> hides it.</li>
+<li><b>S8</b> (nit, = Spec P7) <span class="badge fixed">fixed</span> lowercase <code>Display</code> vs SPEC's capitalised example → SPEC text updated, code kept.</li>
+<li><b>S9</b> (nit) <span class="badge left">left</span> payload→ServiceKind mapping duplicated in <code>handle</code> and <code>Payload::service_kind</code>. Left: <code>service_kind</code> is SPEC §6.6 public API, and the exhaustive match is worth the small duplication.</li>
+</ul></div>
+<div class="review"><h4>Spec</h4>
+<p>Round 1: T5–T7 match SPEC §6.8–6.13 and GRILL Q17–Q19/Q23; 0 must-fix, 4 nits. Round 2 found P5, P6 (should-fix) and P7.</p>
+<ul>
+<li><b>P1</b> (nit) <span class="badge fixed">fixed</span> a wrong auth answer consumes the challenge, untested → test asserts <code>NoPendingChallenge</code> on a second try.</li>
+<li><b>P2</b> (nit) <span class="badge fixed">fixed</span> with S3.</li>
+<li><b>P3</b> (nit) <span class="badge fixed">fixed</span> path-switch update persisting after a service error, untested → test.</li>
+<li><b>P4</b> (nit) <span class="badge fixed">fixed</span> no test for emergency text without registration; cell-2 beam at t = 130 unchecked → tests.</li>
+<li><b>P5</b> (should-fix) <span class="badge fixed">fixed</span> the S4b BTreeMap change contradicts the spec → <code>HashMap</code> + <code>Hash</code> restored (overrules S4b).</li>
+<li><b>P6</b> (should-fix) <span class="badge fixed">fixed</span> the S6 change removed a required doc note → restored (overrules S6).</li>
+<li><b>P7</b> (nit) <span class="badge fixed">fixed</span> stale SPEC wording (same as S8).</li>
+</ul></div>
+<div class="callout"><b>Lesson recorded by the run</b>The Standards reviewer was not told which spec decisions it must not override (GRILL Q20, the T7 doc requirement), so two reasonable-looking quality fixes undid deliberate teaching choices. Next time, hand the Standards reviewer that list up front.</div>
+
+<h3>Layer 3: T8–T9 (scenario, binary, README). Clean after round 2, 98 unit + 4 integration tests.</h3>
+<div class="review"><h4>Standards</h4>
+<p>Round 1: 0 must-fix, 4 should-fix, 4 nits. README output block byte-identical to a real run.</p>
+<ul>
+<li><b>S1</b> (should-fix, with Spec P3) <span class="badge fixed">fixed</span> <code>.context("request failed")</code> added nothing → removed; <code>.context</code> shown on <code>scenario::build()</code> instead; SPEC §6.12 updated.</li>
+<li><b>S2</b> (should-fix) <span class="badge fixed">fixed</span> fallback failure printed <code>{e}</code> (chain lost), duplicated OK format, hard-coded body → <code>{:#}</code>, shared <code>print_ok</code>, <code>EMERGENCY_FALLBACK_TEXT</code>.</li>
+<li><b>S3</b> (should-fix, with Spec P4) <span class="badge fixed">fixed</span> untested run-merging in the binary that re-planned instead of showing the uploaded plan → <code>ground::merge_runs</code> with tests; header reads <code>Network::satellites()</code> + <code>Satellite::plan()</code>.</li>
+<li><b>S4</b> (should-fix) <span class="badge fixed">fixed</span> README dependency-direction claim contradicted real imports → corrected.</li>
+<li><b>S5</b> (nit) <span class="badge fixed">fixed</span> <code>run_and_print</code> control flow → plain match.</li>
+<li><b>S6</b> (nit, with Spec P2) <span class="badge fixed">fixed</span> integration tests missed bounds and checks → §8 numbers asserted to ±0.5.</li>
+<li><b>S7</b> (nit) <span class="badge fixed">fixed</span> imprecise borrow-error wording and size claim in README.</li>
+<li><b>S8</b> (nit) <span class="badge left">partly fixed</span> literals and a stale comment fixed; String vs <code>&amp;'static str</code> body asymmetry and the "stranger" string coupling left as taste.</li>
+<li>Round 2 nits <b>N1, N2</b> <span class="badge fixed">fixed</span> README diagram/counts and SPEC/CODEBASE notes (docs only, by the orchestrator).</li>
+</ul></div>
+<div class="review"><h4>Spec</h4>
+<p>Round 1: all 12 §8 events and every T8/T9 item implemented; <code>cargo run</code> matches §8 within tolerance. 0 must-fix.</p>
+<ul>
+<li><b>P1</b> (should-fix) <span class="badge left">left, open for you</span> 3 357 lines (3 438 after fixes) vs the budget, not reported as T9 requires → now reported in SPEC §10; overage accepted, not trimmed.</li>
+<li><b>P2</b> (nit) <span class="badge fixed">fixed</span> with S6.</li>
+<li><b>P3</b> (nit) <span class="badge fixed">fixed</span> with S1.</li>
+<li><b>P4</b> (nit) <span class="badge fixed">fixed</span> public additions not listed in SPEC §6.14 → listed.</li>
+<li><b>P5</b> (nit) <span class="badge fixed">fixed</span> split <code>(beam N)</code> runs could be misread → README explains.</li>
+<li><b>P6</b> (nit) <span class="badge left">no action</span> shared toy SIM key; ERR lines have no LinkReport. Accepted deviations.</li>
+<li>Round 2 nits <b>P7, P8</b> <span class="badge fixed">fixed</span> stale SPEC/README wording (docs only).</li>
+</ul></div>
+
+<h3>Other notes from the run</h3>
+<ul>
+<li>Illustrative thresholds are not sourced (−6 dB, 3 dB, 1.5 kHz, 25°, 500 K); the phone's 23 dBm is above the 20 dBm in 3GPP's NTN budgets. Both labelled, both accepted.</li>
+<li>README sources S2, S4 and S8 cite arXiv IDs that could not be verified from the session. <b>Check them before relying on them.</b></li>
+<li>The build-flow skills were read from a local clone at <code>[redacted: local path]</code> rather than installed.</li>
+<li>Layer 2: T5 phone tests and code were written together rather than strictly red-then-green; one early commit was amended to drop an unused import.</li>
+<li>Layer 3: the implementer was blocked once on a file it did not own; the orchestrator approved a one-line <code>Network::satellites</code> getter.</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="notcovered">8. Not covered here</h2>
+<ul>
+<li>The unit tests in each file and <code>tests/scenario.rs</code> (12-event outcome table, binary output counts, determinism by running the binary twice).</li>
+<li><code>CircularOrbit::passing_over</code> maths (orbit.rs:52-80): solves for the node and phase so a pass is overhead at a chosen time; exact only on a non-rotating Earth.</li>
+<li><code>ground::merge_runs</code> (ground.rs:98-117), <code>Network::attach</code> (network.rs:97-118, let-else pattern), the toy auth hash and xorshift RNG.</li>
+<li>Exercises in the README: a third satellite, SIB19 validity timer, max beams per satellite, Earth rotation, beam-centre Doppler compensation, SGP4.</li>
+</ul>
+<p class="sub">Most important idea to take away: each hop takes ownership of an owned value and returns a typed <code>Result</code>, so the compiler forces every physical and business failure to be named, and the binary can still recover the concrete cause from a boxed error by walking the chain.</p>
+</main>
+
+<script>
+"use strict";
+// ===== Port of src/geo.rs, src/orbit.rs, src/radio.rs, src/satellite.rs, src/ground.rs, src/phone.rs =====
+// Constants copied from the source (radio.rs:8-31, geo.rs:6-11, satellite.rs:27-37, ground.rs:12, scenario.rs:14-23).
+const EARTH_RADIUS_M = 6371000.0, MU = 3.986004418e14, C = 299792458.0;
+const CARRIER_HZ = 1.9e9, UL_BANDWIDTH_HZ = 1.08e6, BOLTZMANN = -228.6, SAT_NOISE_TEMP_K = 500.0;
+const MISC_LOSS_DB = 2.0, PHONE_EIRP_DBW = -7.0, MIN_ELEVATION_DEG = 25.0, FEEDER_MIN_ELEVATION_DEG = 10.0;
+const CYCLIC_PREFIX_S = 4.69e-6, MAX_FREQ_ERROR_HZ = 1500.0, MIN_SNR_TEXT_DB = -6.0, MIN_SNR_VOICE_DB = 3.0;
+const ARRAY = {peak: 36.0, bw: 3.0, maxScan: 60.0, n: 1.3};
+const SLOT_S = 30.0, HORIZON_S = 600.0, ALT = 550000.0, INCL = 53.0, PRED_ERR = 150.0, ONBOARD_ERR = 30.0;
+const rad = d => d * Math.PI / 180, deg = r => r * 180 / Math.PI;
+const v = (x, y, z) => ({x, y, z});
+const add = (a, b) => v(a.x + b.x, a.y + b.y, a.z + b.z), sub = (a, b) => v(a.x - b.x, a.y - b.y, a.z - b.z);
+const mul = (a, k) => v(a.x * k, a.y * k, a.z * k), neg = a => v(-a.x, -a.y, -a.z);
+const dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z, norm = a => Math.sqrt(dot(a, a)), unit = a => mul(a, 1 / norm(a));
+const angleDeg = (a, b) => deg(Math.acos(Math.min(1, Math.max(-1, dot(a, b) / (norm(a) * norm(b))))));
+const ecef = (lat, lon) => { const la = rad(lat), lo = rad(lon); return mul(v(Math.cos(la) * Math.cos(lo), Math.cos(la) * Math.sin(lo), Math.sin(la)), EARTH_RADIUS_M); };
+const elevationDeg = (g, t) => 90 - angleDeg(g, sub(t, g));
+function orbitNew(alt, inclDeg, raanDeg, u0Deg) { const r = EARTH_RADIUS_M + alt; return {r, i: rad(inclDeg), raan: rad(raanDeg), u0: rad(u0Deg), n: Math.sqrt(MU / r ** 3)}; }
+function passingOver(alt, inclDeg, lat, lon, tOver) {
+  const la = rad(lat), i = rad(inclDeg); const u = Math.asin(Math.sin(la) / Math.sin(i));
+  const dl = Math.atan2(Math.cos(i) * Math.sin(u), Math.cos(u)); const o = orbitNew(alt, inclDeg, lon - deg(dl), 0);
+  o.u0 = u - o.n * tOver; return o;
+}
+const withErr = (o, e) => Object.assign({}, o, {u0: o.u0 + e / o.r});
+function stateAt(o, t) {
+  const u = o.u0 + o.n * t;
+  const p = v(Math.cos(o.raan), Math.sin(o.raan), 0);
+  const q = v(-Math.sin(o.raan) * Math.cos(o.i), Math.cos(o.raan) * Math.cos(o.i), Math.sin(o.i));
+  return {pos: mul(add(mul(p, Math.cos(u)), mul(q, Math.sin(u))), o.r), vel: mul(add(mul(p, -Math.sin(u)), mul(q, Math.cos(u))), o.r * o.n)};
+}
+function geometry(g, s) { const los = sub(s.pos, g); const d = norm(los); return {slant: d, el: elevationDeg(g, s.pos), rr: dot(los, s.vel) / d}; }
+const dopplerHz = rr => -rr / C * CARRIER_HZ;
+const fsplDb = d => 20 * Math.log10(4 * Math.PI * d * CARRIER_HZ / C);
+const noiseDbw = (T, B) => BOLTZMANN + 10 * Math.log10(T) + 10 * Math.log10(B);
+const snrDb = (eirp, d, gain, loss) => eirp - fsplDb(d) + gain - loss - noiseDbw(SAT_NOISE_TEMP_K, UL_BANDWIDTH_HZ);
+const gainDbi = (off, scan) => ARRAY.peak - 12 * (off / ARRAY.bw) ** 2 + 10 * ARRAY.n * Math.log10(Math.cos(rad(scan)));
+
+// Scenario (scenario.rs:107-235, SPEC section 8)
+const CELLS = [{id: 1, name: 'Kansas-West', lat: 38.90, lon: -100.50}, {id: 2, name: 'Nebraska', lat: 41.50, lon: -100.00}];
+const GW = {lat: 39.30, lon: -103.70};
+const PRED = [{sat: 1, o: passingOver(ALT, INCL, 38.90, -100.50, 60)}, {sat: 2, o: passingOver(ALT, INCL, 38.90, -102.50, 420)}];
+const SATS = PRED.map(e => { const truth = withErr(e.o, PRED_ERR); return {id: e.sat, truth, onboard: withErr(truth, ONBOARD_ERR), plan: []}; });
+const PHONES = {farm: {lat: 38.95, lon: -100.45, obs: 0}, cabin: {lat: 38.85, lon: -100.60, obs: 16}, hiker: {lat: 41.45, lon: -100.05, obs: 0}, lisbon: {lat: 38.72, lon: -9.14, obs: 0}};
+
+// ground::build_beam_plans (ground.rs:55-96)
+(function buildPlans() {
+  const slots = Math.ceil(HORIZON_S / SLOT_S);
+  for (let k = 0; k < slots; k++) {
+    const s = k * SLOT_S, e = s + SLOT_S; const used = {};
+    for (const c of CELLS) {
+      const g = ecef(c.lat, c.lon); const elAt = (eph, t) => elevationDeg(g, stateAt(eph.o, t).pos);
+      let best = null;
+      for (const eph of PRED) if (elAt(eph, s) >= MIN_ELEVATION_DEG && elAt(eph, e) >= MIN_ELEVATION_DEG && (!best || elAt(eph, s) > elAt(best, s))) best = eph;
+      if (best) { used[best.sat] = used[best.sat] || 0; SATS[best.sat - 1].plan.push({start: s, end: e, beam: used[best.sat], cell: c.id, lat: c.lat, lon: c.lon}); used[best.sat]++; }
+    }
+  }
+})();
+// Satellite::active_beams (satellite.rs:121-138)
+function activeBeams(sat, t) {
+  const bp = stateAt(sat.onboard, t).pos, tp = stateAt(sat.truth, t).pos;
+  return sat.plan.filter(p => p.start <= t && t < p.end).map(p => { const b = unit(sub(ecef(p.lat, p.lon), bp)); return {beam: p.beam, cell: p.cell, bore: b, scan: angleDeg(b, neg(tp))}; });
+}
+// select_satellite + prepare_burst + relay_uplink + Gateway::receive
+function simulate(name, t, opts) {
+  const ph = PHONES[name]; const g = ecef(ph.lat, ph.lon); const out = {t, sats: []};
+  const pred = PRED.map(e => ({sat: e.sat, o: opts.ephErr ? withErr(e.o, 20000) : e.o}));
+  for (const e of pred) out.sats.push({sat: e.sat, el: geometry(g, stateAt(e.o, t)).el});
+  let sel = null; for (const s of out.sats) if (s.el >= MIN_ELEVATION_DEG && (!sel || s.el > sel.el)) sel = s;
+  if (!sel) { out.err = 'NoSatelliteInView'; out.stage = 'phone'; return out; }
+  const gp = geometry(g, stateAt(pred[sel.sat - 1].o, t));
+  const ta = 2 * gp.slant / C, fo = opts.precomp ? -dopplerHz(gp.rr) : 0;
+  const sat = SATS[sel.sat - 1]; const st = stateAt(sat.truth, t); const toPhone = sub(g, st.pos);
+  const beams = activeBeams(sat, t); out.sat = sel.sat; out.beams = beams;
+  const geo = geometry(g, st); out.el = geo.el; out.slant = geo.slant; out.doppler = dopplerHz(geo.rr);
+  const gwGeo = geometry(ecef(GW.lat, GW.lon), st); out.gwEl = gwGeo.el; out.feeder = gwGeo.slant / C;
+  let best = null;
+  for (const b of beams) { const off = angleDeg(b.bore, toPhone); if (off <= ARRAY.bw / 2 && b.scan <= ARRAY.maxScan && (!best || off < best.off)) best = Object.assign({}, b, {off}); }
+  out.timingRes = 2 * geo.slant / C - ta; out.dopRes = out.doppler + fo;
+  if (!best) { out.err = 'NotInBeam'; out.stage = 'sat'; return out; }
+  out.beam = best.beam; out.cell = best.cell;
+  out.snr = snrDb(PHONE_EIRP_DBW, geo.slant, gainDbi(best.off, best.scan), MISC_LOSS_DB + ph.obs);
+  out.gain = gainDbi(best.off, best.scan);
+  if (out.snr < MIN_SNR_TEXT_DB) { out.err = 'SnrTooLow'; out.stage = 'sat'; }
+  else if (Math.abs(out.timingRes) > CYCLIC_PREFIX_S) { out.err = 'TimingOutsideCp'; out.stage = 'sat'; }
+  else if (Math.abs(out.dopRes) > MAX_FREQ_ERROR_HZ) { out.err = 'DopplerResidual'; out.stage = 'sat'; }
+  else if (out.gwEl < FEEDER_MIN_ELEVATION_DEG) { out.err = 'FeederLinkDown'; out.stage = 'gw'; }
+  return out;
+}
+// Error text as LinkError's Display (error.rs:30-77)
+function errText(o) {
+  switch (o.err) {
+    case 'NoSatelliteInView': return 'no satellite above 25° in view';
+    case 'NotInBeam': return 'LEO-' + o.sat + ': phone is not inside any active beam';
+    case 'SnrTooLow': return 'SNR ' + o.snr.toFixed(1) + ' dB below -6.0 dB';
+    case 'TimingOutsideCp': return 'timing error ' + (Math.abs(o.timingRes) * 1e6).toFixed(2) + ' µs exceeds cyclic prefix 4.69 µs';
+    case 'DopplerResidual': return 'frequency error ' + Math.abs(o.dopRes).toFixed(0) + ' Hz exceeds 1500 Hz';
+    case 'FeederLinkDown': return 'feeder link to LEO-' + o.sat + ' down (elevation ' + o.gwEl.toFixed(1) + '°)';
+  }
+  return '';
+}
+const sign = (x, d) => (x >= 0 ? '+' : '') + x.toFixed(d);
+
+// ===== UI =====
+const $ = id => document.getElementById(id);
+const BEAM_COLORS = ['#2563c9', '#b4520f'];
+const SVGNS = 'http://www.w3.org/2000/svg';
+function el(tag, attrs, text) { const e = document.createElementNS(SVGNS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; }
+
+function drawCharts(name, opts) {
+  const W = 600, H = 170, L = 34, R = 8, T = 8, B = 20, x = t => L + (W - L - R) * t / 600;
+  const svg = $('chart'); svg.textContent = '';
+  const y = e => T + (H - T - B) * (1 - Math.max(0, e) / 90);
+  for (const e of [0, 25, 45, 90]) { svg.appendChild(el('line', {x1: L, x2: W - R, y1: y(e), y2: y(e), stroke: 'currentColor', 'stroke-opacity': e === 25 ? .5 : .12, 'stroke-dasharray': e === 25 ? '4 3' : ''})); svg.appendChild(el('text', {x: 2, y: y(e) + 4}, e + '°')); }
+  for (const t of [0, 120, 240, 360, 480, 600]) svg.appendChild(el('text', {x: x(t), y: H - 4, 'text-anchor': t === 600 ? 'end' : 'middle'}, t + 's'));
+  const g = ecef(PHONES[name].lat, PHONES[name].lon);
+  PRED.forEach((e, idx) => {
+    const o = opts.ephErr ? withErr(e.o, 20000) : e.o; let d = '';
+    for (let t = 0; t <= 600; t += 3) { const ev = geometry(g, stateAt(o, t)).el; d += (t ? 'L' : 'M') + x(t).toFixed(1) + ' ' + y(ev).toFixed(1); }
+    svg.appendChild(el('path', {d, fill: 'none', stroke: idx ? 'var(--l2)' : 'var(--l1)', 'stroke-width': 2}));
+    svg.appendChild(el('text', {x: idx ? 470 : 60, y: 22, style: 'fill:' + (idx ? 'var(--l2)' : 'var(--l1)')}, 'LEO-' + e.sat));
+  });
+  svg.appendChild(el('line', {id: 'cur1', x1: 0, x2: 0, y1: T, y2: H - B, stroke: 'currentColor', 'stroke-width': 1.5}));
+  // SNR chart
+  const s2 = $('chart2'); s2.textContent = ''; const H2 = 120; const y2 = s => T + (H2 - T - B) * (1 - (Math.min(20, Math.max(-10, s)) + 10) / 30);
+  for (const s of [-10, -6, 3, 10, 20]) { s2.appendChild(el('line', {x1: L, x2: W - R, y1: y2(s), y2: y2(s), stroke: s === -6 ? 'var(--bad)' : s === 3 ? 'var(--warn)' : 'currentColor', 'stroke-opacity': (s === -6 || s === 3) ? .7 : .12, 'stroke-dasharray': (s === -6 || s === 3) ? '4 3' : ''})); s2.appendChild(el('text', {x: 2, y: y2(s) + 4}, s)); }
+  for (const t of [0, 120, 240, 360, 480, 600]) s2.appendChild(el('text', {x: x(t), y: H2 - 4, 'text-anchor': t === 600 ? 'end' : 'middle'}, t + 's'));
+  let d = '', pen = false;
+  for (let t = 0; t <= 600; t += 2) { const o = simulate(name, t, opts); if (o.snr != null) { d += (pen ? 'L' : 'M') + x(t).toFixed(1) + ' ' + y2(o.snr).toFixed(1); pen = true; } else pen = false; }
+  s2.appendChild(el('path', {d, fill: 'none', stroke: 'var(--ok)', 'stroke-width': 2}));
+  s2.appendChild(el('text', {x: W - 120, y: y2(3) - 3, style: 'fill:var(--warn)'}, 'voice 3 dB'));
+  s2.appendChild(el('text', {x: W - 120, y: y2(-6) - 3, style: 'fill:var(--bad)'}, 'text −6 dB'));
+  s2.appendChild(el('line', {id: 'cur2', x1: 0, x2: 0, y1: T, y2: H2 - B, stroke: 'currentColor', 'stroke-width': 1.5}));
+}
+function drawPlan() {
+  const box = $('plan'); box.textContent = '';
+  for (const sat of SATS) for (const c of CELLS) {
+    const row = document.createElement('div'); row.className = 'row';
+    const lab = document.createElement('div'); lab.className = 'rl'; lab.textContent = 'LEO-' + sat.id + ' cell-' + c.id; row.appendChild(lab);
+    const tr = document.createElement('div'); tr.className = 'track';
+    for (const p of sat.plan.filter(p => p.cell === c.id)) {
+      const s = document.createElement('div'); s.className = 'seg'; s.dataset.sat = sat.id; s.dataset.cell = c.id; s.dataset.start = p.start;
+      s.style.left = (p.start / 6) + '%'; s.style.width = 'calc(' + (SLOT_S / 6) + '% - 1px)'; s.style.background = BEAM_COLORS[p.beam] || '#777'; s.textContent = 'b' + p.beam; s.title = 'beam ' + p.beam + ', ' + p.start + '–' + p.end + ' s';
+      tr.appendChild(s);
+    }
+    const cur = document.createElement('div'); cur.className = 'cursor'; tr.appendChild(cur);
+    row.appendChild(tr); box.appendChild(row);
+  }
+}
+let state = {name: 'cabin', opts: {precomp: true, ephErr: false}};
+function setNode(id, cls) { const n = $(id); n.classList.remove('ok', 'bad', 'off'); if (cls) n.classList.add(cls); }
+function setVal(id, text, cls) { const n = $(id); n.textContent = text; n.className = 'val' + (cls ? ' ' + cls : ''); }
+function update() {
+  const t = +$('t').value; $('tlabel').textContent = 't = ' + t + ' s';
+  const o = simulate(state.name, t, state.opts);
+  const pct = t / 600 * 100;
+  document.querySelectorAll('.plan .cursor').forEach(c => c.style.left = pct + '%');
+  for (const id of ['cur1', 'cur2']) { const c = $(id); if (c) { const xx = 34 + (600 - 42) * t / 600; c.setAttribute('x1', xx); c.setAttribute('x2', xx); } }
+  document.querySelectorAll('.plan .seg').forEach(s => s.classList.toggle('live', o.beam != null && +s.dataset.sat === o.sat && +s.dataset.cell === o.cell && +s.dataset.start <= t && t < +s.dataset.start + SLOT_S));
+  const els = o.sats.map(s => 'LEO-' + s.sat + ' ' + s.el.toFixed(1) + '°').join(', ');
+  $('d-phone').textContent = o.sat ? 'picks LEO-' + o.sat + ' (predicted ' + els + ')' : 'no satellite ≥ 25° (' + els + ')';
+  setNode('n-phone', o.stage === 'phone' ? 'bad' : 'ok');
+  if (!o.sat) { setNode('n-sat', 'off'); setNode('n-gw', 'off'); $('d-sat').textContent = '–'; $('d-gw').textContent = '–'; }
+  else {
+    $('d-sat').textContent = o.stage === 'sat' ? 'rejects: ' + o.err : 'relays (all 4 checks pass)';
+    setNode('n-sat', o.stage === 'sat' ? 'bad' : 'ok');
+    $('d-gw').textContent = o.stage === 'sat' ? 'not reached' : 'elevation ' + o.gwEl.toFixed(1) + '°' + (o.stage === 'gw' ? ': feeder down' : ', feeder ' + (o.feeder * 1e3).toFixed(2) + ' ms');
+    setNode('n-gw', o.stage === 'sat' ? 'off' : (o.stage === 'gw' ? 'bad' : 'ok'));
+  }
+  setVal('v-el', o.el != null ? o.el.toFixed(1) + '°' : '–', o.el != null ? (o.el >= MIN_ELEVATION_DEG ? 'ok' : 'bad') : '');
+  setVal('v-snr', o.snr != null ? o.snr.toFixed(1) + ' dB' : '–', o.snr != null ? (o.snr >= MIN_SNR_VOICE_DB ? 'ok' : (o.snr >= MIN_SNR_TEXT_DB ? '' : 'bad')) : '');
+  setVal('v-dop', o.doppler != null ? sign(o.doppler / 1e3, 2) + ' kHz' : '–');
+  setVal('v-res', o.dopRes != null ? o.dopRes.toFixed(1) + ' Hz' : '–', o.dopRes != null ? (Math.abs(o.dopRes) <= MAX_FREQ_ERROR_HZ ? 'ok' : 'bad') : '');
+  setVal('v-ta', o.timingRes != null ? (Math.abs(o.timingRes) * 1e6).toFixed(2) + ' µs' : '–', o.timingRes != null ? (Math.abs(o.timingRes) <= CYCLIC_PREFIX_S ? 'ok' : 'bad') : '');
+  setVal('v-beam', o.beam != null ? 'LEO-' + o.sat + ' beam ' + o.beam : (o.sat ? 'none covers phone' : '–'), o.beam != null ? 'ok' : (o.sat ? 'bad' : ''));
+  $('v-beams').textContent = o.sat ? 'on now: ' + (o.beams.length ? o.beams.map(b => 'b' + b.beam + '→cell-' + b.cell).join(', ') : 'none') : '';
+  const prefix = 't=' + t + 's ' + state.name + ' SMS -> ';
+  if (!o.err) {
+    const voice = o.snr >= MIN_SNR_VOICE_DB ? 'voice OK' : 'text only, voice would be refused';
+    $('log').textContent = prefix + 'OK (radio) | LEO-' + o.sat + ' beam ' + o.beam + ' cell-' + o.cell + ' | el ' + o.el.toFixed(1) + '° ' + (o.slant / 1e3).toFixed(0) + ' km | SNR ' + o.snr.toFixed(1) + ' dB | Doppler ' + sign(o.doppler / 1e3, 2) + ' kHz (resid ' + o.dopRes.toFixed(1) + ' Hz) | TA err ' + (Math.abs(o.timingRes) * 1e6).toFixed(2) + ' µs | delay ' + (o.slant / C * 1e3).toFixed(2) + '+' + (o.feeder * 1e3).toFixed(2) + ' ms\n   [' + voice + ']';
+  } else $('log').textContent = prefix + 'ERR radio link failed: ' + errText(o);
+}
+function redraw() { drawCharts(state.name, state.opts); update(); }
+$('t').addEventListener('input', update);
+$('phone').addEventListener('change', e => { state.name = e.target.value; redraw(); });
+$('precomp').addEventListener('change', e => { state.opts.precomp = e.target.checked; redraw(); });
+$('epherr').addEventListener('change', e => { state.opts.ephErr = e.target.checked; redraw(); });
+let timer = null;
+$('play').addEventListener('click', () => {
+  if (timer) { clearInterval(timer); timer = null; $('play').textContent = 'Play'; return; }
+  $('play').textContent = 'Pause';
+  timer = setInterval(() => { const s = $('t'); s.value = (+s.value + 2) % 601; update(); }, 50);
+});
+drawPlan(); redraw();
+
+// Sanity values (SPEC section 7) and the budget bars for the cabin at t = 70
+(function sanity() {
+  const s30 = snrDb(-7, 993e3, gainDbi(0, 52.9), 2), s25 = snrDb(-7, 1124e3, gainDbi(0, 56.5), 2);
+  $('sanity').textContent = 'FSPL ' + fsplDb(550e3).toFixed(2) + ' dB, noise ' + noiseDbw(500, 1.08e6).toFixed(2) + ' dBW, zenith SNR ' + snrDb(-7, 550e3, 36, 2).toFixed(2) + ' dB, 30° ≈ ' + s30.toFixed(1) + ' dB, 25° ≈ ' + s25.toFixed(1) + ' dB.';
+  const o = simulate('cabin', 70, {precomp: true, ephErr: false});
+  const rows = [['Phone EIRP', PHONE_EIRP_DBW], ['Free-space loss (' + (o.slant / 1e3).toFixed(0) + ' km)', -fsplDb(o.slant)], ['Satellite antenna gain', o.gain], ['Misc loss', -MISC_LOSS_DB], ['Trees (obstruction)', -16], ['minus noise (−141.28 dBW)', -noiseDbw(SAT_NOISE_TEMP_K, UL_BANDWIDTH_HZ)], ['= SNR', o.snr]];
+  const box = $('budget');
+  for (const [n, val] of rows) {
+    const r = document.createElement('div'); r.className = 'r';
+    const a = document.createElement('div'); a.className = 'n'; a.textContent = n;
+    const b = document.createElement('div'); b.className = 'b'; b.style.width = Math.max(2, Math.abs(val) / 160 * 100) + '%';
+    b.style.background = n === '= SNR' ? 'var(--warn)' : (val >= 0 ? 'var(--ok)' : 'var(--bad)');
+    const c = document.createElement('div'); c.className = 'v'; c.textContent = sign(val, 2) + ' dB';
+    r.append(a, c, b); box.appendChild(r);
+  }
+})();
+
+// ===== Quiz =====
+const QUIZ = [
+  {q: 'In Network::uplink, `sat` borrows self.satellites, and later self.core.handle(frame) needs &mut self.core. Why does this compile?',
+   a: ['Because Satellite is Copy, so `sat` is a copy, not a borrow', 'Because the borrows touch different fields of self, and `sat` is not used after truth_state', 'Because handle takes frame by value, which releases all borrows of self', 'It compiles only because of the unsafe block in uplink'], c: 1,
+   e: 'Rust allows a shared borrow of one field and a mutable borrow of another at the same time, and non-lexical lifetimes end `sat`\'s borrow at its last use. A `&self` helper returning &Satellite would borrow the whole struct and give E0502. Satellite is Clone, not Copy, and there is no unsafe.'},
+  {q: 'The farm phone is at t = 110 s with LEO-1 at ≈ 55° elevation. It sends a burst with freq_offset_hz = 0 (no Doppler pre-compensation). What does relay_uplink return?',
+   a: ['Ok: Doppler is only reported, not checked', 'Err(SnrTooLow), because the carrier offset costs SNR', 'Err(DopplerResidual): the ≈ −25 kHz shift is far beyond 1.5 kHz', 'Err(TimingOutsideCp), because the burst also arrives late'], c: 2,
+   e: 'Beam, SNR (≈ 12.6 dB) and timing all pass, so the fourth check fires: |doppler + 0| ≈ 25 kHz > MAX_FREQ_ERROR_HZ. Timing depends on the TA, which uses the correct ephemeris here. This is the unit test missing_doppler_precompensation_is_rejected.'},
+  {q: 'ServiceError is Box<dyn std::error::Error + Send + Sync>. What breaks if you drop "+ Send + Sync"?',
+   a: ['Nothing; Send and Sync only matter for async code', 'CoreError can no longer derive Debug', 'The services can no longer return SmsError', 'NetworkError (which contains CoreError, which contains the box) no longer converts into anyhow::Error, so main\'s `anyhow::Error::from(err)` stops compiling'], c: 3,
+   e: 'anyhow::Error requires the wrapped error to be Send + Sync + \'static. Auto traits propagate: a field that is not Sync makes CoreError and NetworkError not Sync either. GRILL Q16 calls this out as "not decoration".'},
+  {q: 'Why does build_beam_plans require the predicted elevation to be ≥ 25° at both the start and the end of each 30 s slot?',
+   a: ['Elevation over a pass rises then falls, so its minimum over a slot is at an end; checking only the start could schedule a beam for a satellite that sets mid-slot', 'Because the gateway needs the satellite at both ends', 'To make the plan symmetric for LEO-1 and LEO-2', 'Because the phone only checks at slot boundaries'], c: 0,
+   e: 'GRILL Q23: a midpoint or start-only check can pick a satellite that drops below 25° before the slot ends. That is why LEO-1\'s cell-1 plan stops at 180 s even though predicted coverage lasts to about 194 s.'},
+  {q: 'scenario::build does `let truth = eph.orbit.with_along_track_error(150.0)` where with_along_track_error takes `mut self`. What happens to eph.orbit?',
+   a: ['It is moved into the method, so eph.orbit can no longer be used (E0382)', 'It is changed in place, so the prediction now equals the truth', 'It is unchanged: CircularOrbit is Copy, so the method got its own copy and returned a modified one', 'It does not compile, because you cannot call a `mut self` method through a shared reference'], c: 2,
+   e: 'Taking self by value moves a non-Copy type, but CircularOrbit derives Copy, so the call copies it (like passing a Java int). The ephemeris keeps the prediction; the satellite gets truth = prediction + 150 m. Calling a by-value method through & works for Copy types for the same reason.'}
+];
+(function renderQuiz() {
+  const box = $('quizbox');
+  QUIZ.forEach((item, qi) => {
+    const d = document.createElement('div'); d.className = 'q'; d.id = 'q' + qi;
+    const p = document.createElement('p'); p.textContent = (qi + 1) + '. ' + item.q; d.appendChild(p);
+    const exp = document.createElement('div'); exp.className = 'exp';
+    item.a.forEach((txt, ai) => {
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = txt;
+      b.addEventListener('click', () => {
+        d.querySelectorAll('button').forEach(x => x.classList.remove('right', 'wrong'));
+        b.classList.add(ai === item.c ? 'right' : 'wrong');
+        if (ai !== item.c) d.querySelectorAll('button')[item.c].classList.add('right');
+        exp.textContent = (ai === item.c ? 'Correct. ' : 'Not quite. ') + item.e; exp.classList.add('show');
+      });
+      d.appendChild(b);
+    });
+    d.appendChild(exp); box.appendChild(d);
+  });
+})();
+</script>
+</body>
+</html>
