@@ -20,7 +20,7 @@ The tickets are a strict chain and several share src/error.rs, so each layer has
 | T3 radio | src/radio.rs | inline | T2 | done |
 | T4 messages, satellite | src/messages.rs, src/satellite.rs, src/ground.rs, src/services.rs, src/error.rs | inline | T3 | done |
 
-### Layer 2
+### Layer 2 (fixed point: 250143b)
 | Ticket | Owns | Tests | Blocked by | Status |
 |---|---|---|---|---|
 | T5 ground, phone | src/ground.rs, src/phone.rs | inline | T4 | todo |
