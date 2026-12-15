@@ -58,6 +58,13 @@ impl Network {
 
     /// Sends `payload` from `phone` through the whole chain: select a satellite, prepare the
     /// burst, relay it, pass the gateway, then let the core handle it.
+    ///
+    /// Borrowing: `sat` borrows `self.satellites` and `eph` borrows `self.ephemerides`, while
+    /// `self.core.handle` needs `&mut self.core`. The satellite borrow ends at the owned
+    /// `RelayedFrame` and the `Copy` `StateVector`: `sat` is not used after `truth_state`
+    /// (non-lexical lifetimes end a borrow at its last use). The borrows also touch different
+    /// fields, which the compiler allows. What would NOT compile is calling a `&self` method of
+    /// `Network` while `self.core` is borrowed mutably: such a method borrows the whole struct.
     pub fn uplink(
         &mut self,
         t_s: f64,
@@ -74,13 +81,7 @@ impl Network {
             .ok_or(NetworkError::UnknownSatellite(eph.sat))?;
         let frame = sat.relay_uplink(t_s, &phone.radio_path(), burst)?;
         let sat_state = sat.truth_state(t_s);
-        // The satellite borrow ends here. `sat` borrows `self.satellites` and is not used after
-        // `truth_state`; `frame` and `sat_state` are owned (`Copy`) values, so nothing below
-        // still points into `self.satellites`. Non-lexical lifetimes end a borrow at its last
-        // use, not at the end of the block. `eph` still borrows `self.ephemerides` and the
-        // core needs `&mut self.core`; those are different fields, which the compiler allows.
-        // What would NOT compile is calling a `&self` method of `Network` while `self.core` is
-        // borrowed mutably: such a method borrows the whole struct.
+        // The satellite borrow ends here (see the doc comment above).
 
         let frame = self.gateway.receive(eph.sat, &sat_state, frame)?;
         let link = frame.link.clone();

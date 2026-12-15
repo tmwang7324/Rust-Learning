@@ -4,8 +4,8 @@ use crate::error::CoreError;
 use crate::ids::{Imsi, SatId};
 use crate::messages::{CoreReply, Payload, RelayedFrame};
 use crate::services::{EmergencyService, Service, ServiceContext, ServiceKind, SmsService};
-use std::collections::BTreeMap;
 use std::collections::hash_map::DefaultHasher;
+use std::collections::{BTreeMap, HashMap};
 use std::hash::{Hash, Hasher};
 
 /// TOY challenge-response. NOT 5G-AKA and NOT real cryptography: `DefaultHasher` is a general
@@ -63,7 +63,9 @@ pub struct CoreNetwork {
     /// Outstanding challenges: imsi -> rand.
     pending: BTreeMap<Imsi, u64>,
     contexts: BTreeMap<Imsi, UeContext>,
-    services: BTreeMap<ServiceKind, Box<dyn Service>>,
+    /// Lookup only, never iterated, so HashMap order can't reach stdout (GRILL Q20: teaches
+    /// HashMap vs BTreeMap).
+    services: HashMap<ServiceKind, Box<dyn Service>>,
     rng: XorShift64,
 }
 
@@ -74,7 +76,7 @@ impl CoreNetwork {
             subscribers: BTreeMap::new(),
             pending: BTreeMap::new(),
             contexts: BTreeMap::new(),
-            services: BTreeMap::new(),
+            services: HashMap::new(),
             rng: XorShift64::new(seed),
         };
         core.register_service(ServiceKind::Sms, Box::new(SmsService::default()));
