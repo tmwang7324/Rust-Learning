@@ -1,7 +1,8 @@
 # d2d-demo
 
 A small, deterministic Rust simulation of a direct-to-device (D2D) satellite system, written to be read
-in one sitting and then extended. A phone sends a text or an emergency call up to a low-Earth-orbit
+and then extended. It is not tiny: about 2,030 lines of code (doc comments included) plus about 1,560
+lines of tests, so plan a few sittings, starting with `scenario.rs` and `network.rs`. A phone sends a text or an emergency call up to a low-Earth-orbit
 satellite (service link), the satellite relays it to a gateway (feeder link), and the gateway hands it to
 a carrier core network. Along the way you meet timing advance and Doppler pre-compensation computed from
 broadcast orbit predictions, a phased-array beam plan built on the ground and steered onboard, and a link
@@ -19,7 +20,7 @@ cargo test     # unit tests plus tests/scenario.rs (library and binary)
 
 ```
                       (ahead of time)
-   +--------------------------+  build_beam_plans(cells, ephemerides)   +---------------------+
+   +--------------------------+  build_beam_plans(cells, ephemerides, horizon_s) +---------------------+
    | ground::build_beam_plans | ------------- upload_plan ------------->| satellite::Satellite|
    | (NOC, uses PREDICTED     |                                         | truth orbit         |
    |  orbits = Ephemeris)     |                                         | onboard estimate    |
@@ -47,8 +48,12 @@ network::Network owns satellites, gateway, core and ephemerides and wires the ch
 scenario builds the world and the event list; main.rs runs it and prints the timeline (anyhow).
 ```
 
-Dependency direction: `ids, geo` <- `orbit` <- `radio` <- `messages` <- `ground, satellite, phone` <-
-`services` <- `core_network` <- `network` <- `scenario` <- `main`. `error` is used by all.
+Dependency direction, roughly bottom to top: `ids, geo` <- `orbit` <- `radio` <- `messages` <-
+`ground, satellite, phone` <- `services` <- `core_network` <- `network` <- `scenario` <- `main`. The exceptions
+(Rust allows cycles between modules of one crate): `messages` and `services` use each other (`Payload` names
+`ServiceKind`; services take and return `Payload` and `CoreReply`), `satellite` uses `ground` (`PlanEntry`),
+`phone` uses `core_network` (`toy_auth`), and `error` depends on `messages` and `services` (its variants
+hold a `CoreReply` and a `ServiceKind`) while nearly everything uses `error`.
 
 ## Modules and their real-world counterparts
 
@@ -95,8 +100,9 @@ Try undoing each one and read the compiler message.
    is E0502 as well. That is why `scenario::events()` returns a separate `Vec<Event>`, and why
    `World::run_event` finds the phone by iterating `self.phones` directly: two disjoint fields can be borrowed
    at once, a `&self` method cannot.
-3. Storing the `Phone`s inside `Network` would force `&mut phone` and `&mut network` at the same time. Phones live
-   outside `Network` and are passed as `&Phone`.
+3. Storing the `Phone`s inside `Network` would make `network.uplink(t, &phone, ..)` borrow a field of `self`
+   (a shared borrow of the phone) while the method takes `&mut self`: E0502 again. Phones live outside
+   `Network` and are passed as `&Phone`.
 
 ## Error layering
 
@@ -106,7 +112,7 @@ Each layer uses the tool that fits its job (GRILL Q16-Q18).
 SmsError / EmergencyError --Box (ServiceError)--> CoreError::Service{#[source]}
 LinkError  --#[from]--> NetworkError::Link
 CoreError  --#[from]--> NetworkError::Core
-NetworkError --anyhow::Error::new + .context("request failed")--> main
+NetworkError --anyhow::Error::from--> main   (.context(..) only where it adds a fact)
 ```
 
 - Library errors are closed sets the caller matches on, so they are `thiserror` enums (`LinkError`, `CoreError`,
@@ -116,6 +122,10 @@ NetworkError --anyhow::Error::new + .context("request failed")--> main
   `error.rs`, to keep that foreign-error boundary visible. `Send + Sync` is required: without it
   `NetworkError` would not convert into `anyhow::Error`.
 - `main` only reports and adds context, so it uses `anyhow`. `{:#}` prints the whole chain.
+- Context should say what was being attempted, not that it failed (the error already says that). `main` uses
+  `.context("building the demo world")` on `scenario::build()`, which adds the "what". The per-event lines add
+  no context: the `t=.. phone action` prefix already says what was attempted, and a constant
+  "request failed" would only add noise to every line.
 - Rule: a variant that has a source never repeats the source's text in its own message, otherwise `{:#}` prints
   it twice. A test checks this.
 - Because `CoreError::Service` exposes the box through `#[source]`, `main` can still recover the concrete type:
@@ -145,18 +155,21 @@ Beam plan:
 
 t=20s farm attach -> OK registered | LEO-1 beam 0 cell-1 | el 60.2° 626 km | SNR 13.3 dB | Doppler +21.99 kHz (resid -8.2 Hz) | TA err 0.46 µs | delay 2.09+2.01 ms
 t=30s cabin attach -> OK registered | LEO-1 beam 0 cell-1 | el 68.4° 588 km | SNR -2.6 dB | Doppler +16.30 kHz (resid -9.9 Hz) | TA err 0.34 µs | delay 1.96+1.98 ms
-t=45s stranger attach -> ERR request failed: core network rejected the request: unknown subscriber 999990000000777
+t=45s stranger attach -> ERR core network rejected the request: unknown subscriber 999990000000777
 t=50s farm SMS -> OK delivered, receipt #1 | LEO-1 beam 0 cell-1 | el 81.4° 556 km | SNR 14.6 dB | Doppler +6.63 kHz (resid -11.7 Hz) | TA err 0.14 µs | delay 1.85+2.02 ms
-t=70s cabin emergency call -> ERR request failed: core network rejected the request: emergency service refused the request: voice needs 3.0 dB SNR, link has -2.2 dB
+t=70s cabin emergency call -> ERR core network rejected the request: emergency service refused the request: voice needs 3.0 dB SNR, link has -2.2 dB
    -> FALLBACK emergency text: OK delivered, receipt #1 | LEO-1 beam 0 cell-1 | el 81.0° 556 km | SNR -2.2 dB | Doppler -6.93 kHz (resid -11.7 Hz) | TA err 0.14 µs | delay 1.86+2.16 ms
 t=100s stranger emergency call -> OK emergency connected to PSAP (toy) | LEO-1 beam 0 cell-1 | el 60.8° 622 km | SNR 13.6 dB | Doppler -21.59 kHz (resid -8.3 Hz) | TA err 0.45 µs | delay 2.08+2.55 ms
-t=110s farm SMS -> ERR request failed: core network rejected the request: SMS service refused the request: message is 200 characters, limit is 160
-t=130s hiker SMS -> ERR request failed: core network rejected the request: subscriber 310170000000004 is not registered
-t=140s lisbon SMS -> ERR request failed: radio link failed: no satellite above 25° in view
-t=240s farm SMS -> ERR request failed: radio link failed: no satellite above 25° in view
+t=110s farm SMS -> ERR core network rejected the request: SMS service refused the request: message is 200 characters, limit is 160
+t=130s hiker SMS -> ERR core network rejected the request: subscriber 310170000000004 is not registered
+t=140s lisbon SMS -> ERR radio link failed: no satellite above 25° in view
+t=240s farm SMS -> ERR radio link failed: no satellite above 25° in view
 t=420s farm SMS -> OK delivered, receipt #2 (path switched from LEO-1) | LEO-2 beam 0 cell-1 | el 70.6° 580 km | SNR 14.1 dB | Doppler +11.75 kHz (resid -10.7 Hz) | TA err 0.24 µs | delay 1.94+1.88 ms
 t=450s cabin SMS -> OK delivered, receipt #3 (path switched from LEO-1) | LEO-2 beam 0 cell-1 | el 74.8° 568 km | SNR -2.4 dB | Doppler -7.19 kHz (resid -11.4 Hz) | TA err 0.15 µs | delay 1.90+2.08 ms
 ```
+
+Beam ids are the beam's index within one slot, so a cell can change beam id when another cell drops out of
+that satellite's slot. That is why cell-2 appears as two runs per satellite in the beam plan.
 
 Event 5 shows the point of the demo: the cabin's link is about -2.2 dB, enough for text (needs -6 dB) but not
 voice (needs 3 dB), so the voice call fails and the text fallback succeeds. Event 11 shows a path switch: the

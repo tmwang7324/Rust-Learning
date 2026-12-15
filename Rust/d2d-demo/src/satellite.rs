@@ -108,6 +108,11 @@ impl Satellite {
         self.plan = plan;
     }
 
+    /// The beam plan currently uploaded (empty before the first upload).
+    pub fn plan(&self) -> &[PlanEntry] {
+        &self.plan
+    }
+
     /// Beams that the plan switches on at `t_s`.
     ///
     /// Boresight = unit(target - ONBOARD estimate position); scan = angle(boresight, -truth
@@ -237,6 +242,19 @@ mod tests {
         let mut sat = Satellite::new(SatId(1), truth, 30.0, PhasedArray::default());
         sat.upload_plan(plan);
         sat
+    }
+
+    #[test]
+    fn plan_getter_returns_the_uploaded_entries() {
+        assert!(satellite_with_plan(vec![]).plan().is_empty());
+        let entry = PlanEntry {
+            start_s: 0.0,
+            end_s: 30.0,
+            beam_id: 0,
+            cell: CellId(1),
+            target: CELL_1,
+        };
+        assert_eq!(satellite_with_plan(vec![entry]).plan(), &[entry]);
     }
 
     fn path(at: GeoPoint, obstruction_db: f64) -> RadioPath {

@@ -23,6 +23,8 @@ const PREDICTION_ERROR_M: f64 = 150.0;
 const ONBOARD_ERROR_M: f64 = 30.0;
 /// Fixed seed so the core's challenges, and therefore the output, are the same on every run.
 const CORE_SEED: u64 = 0x2545_F491_4F6C_DD1D;
+/// Body of the text that `main` sends when a voice emergency call is refused for weak signal.
+pub const EMERGENCY_FALLBACK_TEXT: &str = "Emergency: voice link too weak, sending text";
 /// SIM key shared by every provisioned phone. TOY value, not a real secret.
 const SIM_KEY: u64 = 0x5EC2_E7D0_0D1E_F00D;
 
@@ -128,17 +130,13 @@ pub fn gateway() -> Gateway {
 
 /// Builds the network (two satellites, one gateway, two cells) and the five phones.
 pub fn build() -> Result<World, ConfigError> {
+    let cells = cells();
     // The NOC and the phones know only these predictions; the satellites fly slightly different
-    // "truth" orbits (150 m along the track).
+    // "truth" orbits (`PREDICTION_ERROR_M` along the track).
     let predicted = [
         Ephemeris {
             sat: SatId(1),
-            orbit: CircularOrbit::passing_over(
-                ALTITUDE_M,
-                INCLINATION_DEG,
-                GeoPoint::new(38.90, -100.50),
-                60.0,
-            )?,
+            orbit: CircularOrbit::passing_over(ALTITUDE_M, INCLINATION_DEG, cells[0].center, 60.0)?,
         },
         Ephemeris {
             sat: SatId(2),
@@ -206,7 +204,7 @@ pub fn build() -> Result<World, ConfigError> {
         predicted.to_vec(),
         gateway(),
         core,
-        &cells(),
+        &cells,
         HORIZON_S,
     );
     Ok(World { network, phones })

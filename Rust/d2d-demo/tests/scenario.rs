@@ -4,9 +4,16 @@ use d2d_demo::error::{CoreError, LinkError, NetworkError};
 use d2d_demo::ids::SatId;
 use d2d_demo::messages::CoreReply;
 use d2d_demo::network::Delivery;
+use d2d_demo::radio::MIN_SNR_TEXT_DB;
 use d2d_demo::scenario::{self, Action, Event, World};
 use d2d_demo::services::{EmergencyError, SmsError};
 use std::process::Command;
+
+/// Integration tests cannot see the crate's `test_util`, so this is a small local copy.
+#[track_caller]
+fn assert_close(a: f64, b: f64, tol: f64) {
+    assert!((a - b).abs() <= tol, "{a} is not within {tol} of {b}");
+}
 
 /// Runs the event at 1-based position `n` of the scenario list.
 fn run(world: &mut World, events: &[Event], n: usize) -> Result<Delivery, NetworkError> {
@@ -31,10 +38,13 @@ fn scenario_outcomes_match_spec() {
     let d = run(&mut world, &events, 1).unwrap();
     assert_eq!(d.reply, CoreReply::Registered);
     assert_eq!(d.link.sat, SatId(1));
+    assert_close(d.link.snr_db, 13.3, 0.5);
+    assert_close(d.link.doppler_hz / 1e3, 22.0, 0.5);
     // 2: cabin attaches; trees leave a link that is weak but good enough for text.
     let d = run(&mut world, &events, 2).unwrap();
     assert_eq!(d.reply, CoreReply::Registered);
-    assert!(d.link.snr_db < 0.0);
+    assert!(d.link.snr_db >= MIN_SNR_TEXT_DB && d.link.snr_db < 0.0);
+    assert_close(d.link.snr_db, -2.7, 0.5);
     // 3: stranger has no subscription.
     let err = run(&mut world, &events, 3).unwrap_err();
     assert!(matches!(
@@ -50,6 +60,8 @@ fn scenario_outcomes_match_spec() {
             path_switched_from: None
         }
     ));
+    assert_eq!(d.link.sat, SatId(1));
+    assert_close(d.link.snr_db, 14.6, 0.5);
     // 5: cabin voice call is refused by the emergency service.
     let err = run(&mut world, &events, 5).unwrap_err();
     assert!(matches!(
@@ -59,6 +71,8 @@ fn scenario_outcomes_match_spec() {
     // 6: stranger gets limited-service emergency without registration.
     let d = run(&mut world, &events, 6).unwrap();
     assert!(matches!(d.reply, CoreReply::EmergencyConnected { .. }));
+    assert_close(d.link.snr_db, 13.7, 0.5);
+    assert_close(d.link.doppler_hz / 1e3, -21.6, 0.5);
     // 7: 200-character SMS is too long.
     let err = run(&mut world, &events, 7).unwrap_err();
     assert_eq!(
@@ -82,6 +96,7 @@ fn scenario_outcomes_match_spec() {
     // 11: farm on LEO-2, path switched without re-authentication.
     let d = run(&mut world, &events, 11).unwrap();
     assert_eq!(d.link.sat, SatId(2));
+    assert_close(d.link.snr_db, 14.1, 0.5);
     assert!(matches!(
         d.reply,
         CoreReply::Delivered {
@@ -91,6 +106,8 @@ fn scenario_outcomes_match_spec() {
     ));
     // 12: cabin follows.
     let d = run(&mut world, &events, 12).unwrap();
+    assert_eq!(d.link.sat, SatId(2));
+    assert_close(d.link.snr_db, -2.4, 0.5);
     assert!(matches!(
         d.reply,
         CoreReply::Delivered {
@@ -131,11 +148,15 @@ fn run_binary() -> String {
 #[test]
 fn binary_prints_timeline() {
     let stdout = run_binary();
-    let count = |pred: &dyn Fn(&str) -> bool| stdout.lines().filter(|l| pred(l)).count();
-    assert_eq!(count(&|l| l.starts_with("t=")), 12);
-    assert_eq!(count(&|l| l.contains("FALLBACK")), 1);
-    assert_eq!(count(&|l| l.contains("-> OK")), 6);
-    assert_eq!(count(&|l| l.contains("-> ERR")), 6);
+    let lines = || stdout.lines();
+    assert_eq!(lines().filter(|l| l.starts_with("t=")).count(), 12);
+    assert_eq!(lines().filter(|l| l.contains("FALLBACK")).count(), 1);
+    assert_eq!(lines().filter(|l| l.contains("-> OK")).count(), 6);
+    assert_eq!(lines().filter(|l| l.contains("-> ERR")).count(), 6);
+    assert!(stdout.contains("FALLBACK emergency text: OK"));
+    // The header's merged plan runs (slots 0-30, 30-60, ... joined).
+    assert!(stdout.contains("LEO-1 cell-1 0–180 s"));
+    assert!(stdout.contains("LEO-2 cell-1 330–570 s"));
 }
 
 #[test]

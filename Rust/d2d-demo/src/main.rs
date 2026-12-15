@@ -2,12 +2,13 @@
 //! it adds context to errors and digs concrete error types out of the chain.
 
 use anyhow::Context;
-use d2d_demo::ground::{PlanEntry, build_beam_plans};
-use d2d_demo::scenario::{self, Action, Event, World};
+use d2d_demo::ground::{build_beam_plans, merge_runs};
+use d2d_demo::network::Delivery;
+use d2d_demo::scenario::{self, Action, EMERGENCY_FALLBACK_TEXT, Event, World};
 use d2d_demo::services::EmergencyError;
 
 fn main() -> anyhow::Result<()> {
-    let mut world = scenario::build().context("building scenario")?;
+    let mut world = scenario::build().context("building the demo world")?;
     print_header(&world);
     for event in scenario::events() {
         run_and_print(&mut world, &event);
@@ -34,6 +35,7 @@ fn print_header(world: &World) {
     let gateway = scenario::gateway();
     println!("Gateway: {} at {}", gateway.name, gateway.location);
     println!("Beam plan:");
+    // Recomputed: `Network` keeps its satellites (and the plans uploaded to them) private.
     let plans = build_beam_plans(
         &scenario::cells(),
         world.network.ephemerides(),
@@ -51,22 +53,6 @@ fn print_header(world: &World) {
     println!();
 }
 
-/// Joins entries for the same cell and beam that touch end to start.
-fn merge_runs(entries: &[PlanEntry]) -> Vec<PlanEntry> {
-    let mut runs: Vec<PlanEntry> = Vec::new();
-    for entry in entries {
-        let joined = runs.iter_mut().find(|run| {
-            run.cell == entry.cell && run.beam_id == entry.beam_id && run.end_s == entry.start_s
-        });
-        match joined {
-            Some(run) => run.end_s = entry.end_s,
-            None => runs.push(*entry),
-        }
-    }
-    runs.sort_by(|a, b| a.start_s.total_cmp(&b.start_s));
-    runs
-}
-
 /// Short name of an action for the timeline.
 fn action_label(action: &Action) -> &'static str {
     match action {
@@ -77,6 +63,11 @@ fn action_label(action: &Action) -> &'static str {
     }
 }
 
+/// Prints the success part of a timeline line.
+fn print_ok(delivery: &Delivery) {
+    println!("OK {} | {}", delivery.reply, delivery.link);
+}
+
 /// Runs one event and prints its line. Errors never abort the run.
 fn run_and_print(world: &mut World, event: &Event) {
     print!(
@@ -85,32 +76,39 @@ fn run_and_print(world: &mut World, event: &Event) {
         event.phone,
         action_label(&event.action)
     );
-    let err = match world.run_event(event) {
-        Ok(delivery) => {
-            println!("OK {} | {}", delivery.reply, delivery.link);
-            return;
+    match world.run_event(event) {
+        Ok(delivery) => print_ok(&delivery),
+        Err(err) => {
+            // No `.context` here: the `t=... phone action` prefix already says what was attempted.
+            let err = anyhow::Error::from(err);
+            println!("ERR {err:#}");
+            if matches!(event.action, Action::EmergencyCall) && voice_refused(&err) {
+                emergency_text_fallback(world, event);
+            }
         }
-        Err(err) => anyhow::Error::new(err).context("request failed"),
-    };
-    println!("ERR {err:#}");
+    }
+}
 
-    // The emergency service's error type is hidden behind Box<dyn Error> inside CoreError, but
-    // it is still a link in the chain, so we can find it by type.
-    let voice_refused = err
-        .chain()
+/// True if the error chain contains `EmergencyError::VoiceNotSupported`. The emergency service's
+/// error is boxed inside `CoreError`, but it is still a link in the chain, so we find it by type.
+fn voice_refused(err: &anyhow::Error) -> bool {
+    err.chain()
         .find_map(|e| e.downcast_ref::<EmergencyError>())
-        .is_some_and(|e| matches!(e, EmergencyError::VoiceNotSupported { .. }));
-    if matches!(event.action, Action::EmergencyCall) && voice_refused {
-        let text = Event {
-            t_s: event.t_s,
-            phone: event.phone,
-            action: Action::EmergencyText {
-                body: "Emergency: voice link too weak, sending text",
-            },
-        };
-        match world.run_event(&text) {
-            Ok(d) => println!("   -> FALLBACK emergency text: OK {} | {}", d.reply, d.link),
-            Err(e) => println!("   -> FALLBACK emergency text: failed: {e}"),
-        }
+        .is_some_and(|e| matches!(e, EmergencyError::VoiceNotSupported { .. }))
+}
+
+/// Retries a refused emergency call as a text at the same time; text needs far less SNR.
+fn emergency_text_fallback(world: &mut World, call: &Event) {
+    let text = Event {
+        t_s: call.t_s,
+        phone: call.phone,
+        action: Action::EmergencyText {
+            body: EMERGENCY_FALLBACK_TEXT,
+        },
+    };
+    print!("   -> FALLBACK emergency text: ");
+    match world.run_event(&text) {
+        Ok(delivery) => print_ok(&delivery),
+        Err(err) => println!("ERR {:#}", anyhow::Error::from(err)),
     }
 }

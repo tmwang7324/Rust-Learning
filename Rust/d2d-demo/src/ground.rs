@@ -95,6 +95,27 @@ pub fn build_beam_plans(
     plans
 }
 
+/// Joins the per-slot entries of one satellite's plan into runs: an entry extends the latest run
+/// with the same cell and beam id that ends exactly where the entry starts; otherwise it starts a
+/// new run. One pass, no sorting: `build_beam_plans` emits entries in slot order, so runs come out
+/// ordered by start time. Used for the human-readable plan summary.
+///
+/// The float equality `run.end_s == entry.start_s` is exact because slot edges are multiples of
+/// `SLOT_S` (30.0), which `f64` represents exactly, and `k * 30.0 + 30.0 == (k + 1) * 30.0`.
+pub fn merge_runs(entries: &[PlanEntry]) -> Vec<PlanEntry> {
+    let mut runs: Vec<PlanEntry> = Vec::new();
+    for entry in entries {
+        let joined = runs.iter_mut().rfind(|run| {
+            run.cell == entry.cell && run.beam_id == entry.beam_id && run.end_s == entry.start_s
+        });
+        match joined {
+            Some(run) => run.end_s = entry.end_s,
+            None => runs.push(*entry),
+        }
+    }
+    runs
+}
+
 /// The ground station that receives the satellite's feeder link and hands frames to the core.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Gateway {
@@ -133,6 +154,38 @@ mod tests {
     use crate::messages::Payload;
     use crate::radio::LinkReport;
     use crate::test_util::{CELL_1, leo_1, leo_2, sample_link};
+
+    /// One slot of the scenario's cell `cell` on beam `beam_id`, starting at `start_s`.
+    fn slot(start_s: f64, cell: u16, beam_id: u8) -> PlanEntry {
+        PlanEntry {
+            start_s,
+            end_s: start_s + SLOT_S,
+            beam_id,
+            cell: CellId(cell),
+            target: CELL_1,
+        }
+    }
+
+    #[test]
+    fn three_consecutive_slots_merge_into_one_run() {
+        let runs = merge_runs(&[slot(0.0, 1, 0), slot(30.0, 1, 0), slot(60.0, 1, 0)]);
+        assert_eq!(runs.len(), 1);
+        assert_eq!((runs[0].start_s, runs[0].end_s), (0.0, 90.0));
+    }
+
+    #[test]
+    fn a_different_cell_or_beam_id_stays_separate() {
+        let runs = merge_runs(&[slot(0.0, 1, 0), slot(30.0, 2, 0), slot(60.0, 2, 1)]);
+        assert_eq!(runs.len(), 3);
+    }
+
+    #[test]
+    fn a_gap_splits_the_run() {
+        let runs = merge_runs(&[slot(0.0, 1, 0), slot(60.0, 1, 0)]);
+        assert_eq!(runs.len(), 2);
+        assert_eq!(runs[0].end_s, 30.0);
+        assert_eq!(runs[1].start_s, 60.0);
+    }
 
     #[test]
     fn plan_entry_window_is_half_open() {
