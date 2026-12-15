@@ -56,6 +56,11 @@ impl Network {
         &self.ephemerides
     }
 
+    /// The satellites, in the order they were given to `new`, with their uploaded beam plans.
+    pub fn satellites(&self) -> &[Satellite] {
+        &self.satellites
+    }
+
     /// Sends `payload` from `phone` through the whole chain: select a satellite, prepare the
     /// burst, relay it, pass the gateway, then let the core handle it.
     ///
@@ -170,6 +175,17 @@ mod tests {
 
     fn network() -> Network {
         network_with(predicted(), satellites(&[1, 2]))
+    }
+
+    #[test]
+    fn satellites_carry_the_uploaded_plans() {
+        let net = network();
+        let sats = net.satellites();
+        assert_eq!(sats.len(), 2);
+        // LEO-1 serves cell-1 from the first slot; the plan was uploaded by `Network::new`.
+        assert_eq!(sats[0].id(), SatId(1));
+        assert_eq!(sats[0].plan()[0].start_s, 0.0);
+        assert!(!sats[1].plan().is_empty());
     }
 
     #[test]

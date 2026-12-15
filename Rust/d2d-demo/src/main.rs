@@ -2,7 +2,7 @@
 //! it adds context to errors and digs concrete error types out of the chain.
 
 use anyhow::Context;
-use d2d_demo::ground::{build_beam_plans, merge_runs};
+use d2d_demo::ground::merge_runs;
 use d2d_demo::network::Delivery;
 use d2d_demo::scenario::{self, Action, EMERGENCY_FALLBACK_TEXT, Event, World};
 use d2d_demo::services::EmergencyError;
@@ -35,18 +35,16 @@ fn print_header(world: &World) {
     let gateway = scenario::gateway();
     println!("Gateway: {} at {}", gateway.name, gateway.location);
     println!("Beam plan:");
-    // Recomputed: `Network` keeps its satellites (and the plans uploaded to them) private.
-    let plans = build_beam_plans(
-        &scenario::cells(),
-        world.network.ephemerides(),
-        scenario::HORIZON_S,
-    );
     // The planner emits one entry per 30 s slot; join neighbours that continue the same run.
-    for (sat, entries) in &plans {
-        for run in merge_runs(entries) {
+    for sat in world.network.satellites() {
+        for run in merge_runs(sat.plan()) {
             println!(
-                "  {sat} {} {:.0}–{:.0} s (beam {})",
-                run.cell, run.start_s, run.end_s, run.beam_id
+                "  {} {} {:.0}–{:.0} s (beam {})",
+                sat.id(),
+                run.cell,
+                run.start_s,
+                run.end_s,
+                run.beam_id
             );
         }
     }
