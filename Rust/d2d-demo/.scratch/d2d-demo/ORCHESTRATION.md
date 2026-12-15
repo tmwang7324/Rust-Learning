@@ -23,9 +23,9 @@ The tickets are a strict chain and several share src/error.rs, so each layer has
 ### Layer 2 (fixed point: 250143b)
 | Ticket | Owns | Tests | Blocked by | Status |
 |---|---|---|---|---|
-| T5 ground, phone | src/ground.rs, src/phone.rs | inline | T4 | todo |
-| T6 services, core | src/services.rs, src/core_network.rs, src/error.rs, src/phone.rs | inline | T5 | todo |
-| T7 network | src/network.rs, src/error.rs | inline | T6 | todo |
+| T5 ground, phone | src/ground.rs, src/phone.rs | inline | T4 | done |
+| T6 services, core | src/services.rs, src/core_network.rs, src/error.rs, src/phone.rs | inline | T5 | done |
+| T7 network | src/network.rs, src/error.rs | inline | T6 | done |
 
 ### Layer 3
 | Ticket | Owns | Tests | Blocked by | Status |
@@ -44,3 +44,18 @@ The tickets are a strict chain and several share src/error.rs, so each layer has
 | P2 | fixed 544d529 | §7 sanity test | Spec reviewer, round 2 |
 | P3 | fixed 544d529 | non-finite altitude guard | Spec reviewer, round 2 |
 Result: both axes CLEAN after round 2.
+
+### Layer 2 (250143b..406a358)
+| ID | Choice | Reason | Confirmed |
+|---|---|---|---|
+| S1, S2 | fixed d0a3f8a | shared test_util fixtures | Standards r2 |
+| S3 + P2 | fixed d0a3f8a | exhaustive match in handle | Standards r2, Spec r2 |
+| S4a | fixed d0a3f8a | hasher stability doc | Standards r2 |
+| S4b | fixed d0a3f8a, then reverted 406a358 (overruled) | P5: GRILL Q20 keeps a lookup-only HashMap on purpose | Spec r3, Standards r3 |
+| S5 | fixed d0a3f8a | Display in error text; SPEC updated (P7/S8) | both r3 |
+| S6 | fixed d0a3f8a, then partly reverted 406a358 (overruled) | P6: T7 requires the borrow note in the doc comment | both r3 |
+| S7 | fixed d0a3f8a | Debug hides sim_key | Standards r2 |
+| S8 / P7 | fixed (SPEC.md wording) | code and spec agree on lowercase Display | both r3 |
+| S9 | leave | `Payload::service_kind` is SPEC §6.6 API; exhaustiveness kept | Standards r3 |
+| P1, P3, P4 | fixed d0a3f8a | pinned untested decisions | Spec r2 |
+Result: both axes CLEAN after round 3.
