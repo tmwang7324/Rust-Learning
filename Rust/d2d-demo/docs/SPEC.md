@@ -489,8 +489,8 @@ Propagation:
 SmsError / EmergencyError --Box (ServiceError)--> CoreError::Service{#[source]}
 LinkError  --#[from]--> NetworkError::Link
 CoreError  --#[from]--> NetworkError::Core
-NetworkError --?/anyhow::Error::from + .context("t=70s cabin: emergency call")--> main
-main: println!("{err:#}")  =>  "t=70s cabin: emergency call: core network rejected the request:
+NetworkError --anyhow::Error::from--> main   (no per-event .context: the printed `t=<t>s <phone> <action>` prefix already says what was attempted; .context is shown on `scenario::build()`, layer 3 review S1/P3)
+main: println!("t=70s cabin emergency call -> ERR {err:#}")  =>  "... -> ERR core network rejected the request:
                                 emergency service refused the request: voice needs 3.0 dB SNR, link has -2.2 dB"
 main: err.chain().find_map(|e| e.downcast_ref::<EmergencyError>()) => fallback to EmergencyText
 ```
@@ -533,6 +533,12 @@ impl World {
 }
 pub fn build() -> Result<World, ConfigError>;
 pub fn events() -> Vec<Event>;     // separate from World on purpose (GRILL Q19b)
+
+// Added in T8 (layer 3 review P4): single source of the scenario constants for build() and main's header.
+pub const HORIZON_S: f64;
+pub fn cells() -> [Cell; 2];
+pub fn gateway() -> Gateway;
+pub const EMERGENCY_FALLBACK_TEXT: &str;
 ```
 
 Unknown phone name in an event is a programming error: `run_event` may `panic!` with a clear message (documented); the scenario is static.
@@ -544,7 +550,7 @@ fn main() -> anyhow::Result<()>;
 ```
 
 - `let mut world = scenario::build().context("building scenario")?;`
-- Print header (satellites, cells, gateway, plan summary: one line per plan entry run, e.g. `LEO-1 cell-1 0–180 s`).
+- Print header (satellites, cells, gateway, plan summary: one line per plan entry run, e.g. `LEO-1 cell-1 0–180 s (beam 0)`). Runs are read from the plans uploaded to the satellites (`Satellite::plan`) and merged with `ground::merge_runs`, so the header cannot drift from what was uploaded (layer 3 review S3).
 - For each event, print one line `t=<t>s <phone> <action> -> OK <reply> | <LinkReport>` or
   `t=<t>s <phone> <action> -> ERR <err:#>`.
 - For an `EmergencyCall` error whose chain contains `EmergencyError::VoiceNotSupported`, print the ERR line,
