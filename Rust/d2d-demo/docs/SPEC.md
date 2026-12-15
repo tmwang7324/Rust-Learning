@@ -6,7 +6,7 @@ Final design after the grill (`docs/GRILL.md`). The builder implements exactly t
 ## 1. Purpose
 
 A small, deterministic Rust simulation of a direct-to-device (D2D) satellite system that a learner can
-read in one sitting, extend, and defend line by line. It shows:
+read (a few sittings: ≈ 2 000 code lines + ≈ 1 600 test lines, see §10), extend, and defend line by line. It shows:
 
 - the chain phone → satellite (service link) → gateway (feeder link) → carrier core network;
 - why LEO needs timing advance and Doppler pre-compensation, computed from broadcast ephemeris;
@@ -549,7 +549,7 @@ Unknown phone name in an event is a programming error: `run_event` may `panic!` 
 fn main() -> anyhow::Result<()>;
 ```
 
-- `let mut world = scenario::build().context("building scenario")?;`
+- `let mut world = scenario::build().context("building the demo world")?;`
 - Print header (satellites, cells, gateway, plan summary: one line per plan entry run, e.g. `LEO-1 cell-1 0–180 s (beam 0)`). Runs are read from the plans uploaded to the satellites (`Satellite::plan`) and merged with `ground::merge_runs`, so the header cannot drift from what was uploaded (layer 3 review S3).
 - For each event, print one line `t=<t>s <phone> <action> -> OK <reply> | <LinkReport>` or
   `t=<t>s <phone> <action> -> ERR <err:#>`.

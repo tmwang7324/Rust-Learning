@@ -1,7 +1,7 @@
 # d2d-demo
 
 A small, deterministic Rust simulation of a direct-to-device (D2D) satellite system, written to be read
-and then extended. It is not tiny: about 2,030 lines of code (doc comments included) plus about 1,560
+and then extended. It is not tiny: about 2,030 lines of code (doc comments included) plus about 1,580
 lines of tests, so plan a few sittings, starting with `scenario.rs` and `network.rs`. A phone sends a text or an emergency call up to a low-Earth-orbit
 satellite (service link), the satellite relays it to a gateway (feeder link), and the gateway hands it to
 a carrier core network. Along the way you meet timing advance and Doppler pre-compensation computed from
@@ -19,8 +19,8 @@ cargo test     # unit tests plus tests/scenario.rs (library and binary)
 ## Architecture
 
 ```
-                      (ahead of time)
-   +--------------------------+  build_beam_plans(cells, ephemerides, horizon_s) +---------------------+
+                      (ahead of time: build_beam_plans(cells, ephemerides, horizon_s))
+   +--------------------------+                                         +---------------------+
    | ground::build_beam_plans | ------------- upload_plan ------------->| satellite::Satellite|
    | (NOC, uses PREDICTED     |                                         | truth orbit         |
    |  orbits = Ephemeris)     |                                         | onboard estimate    |

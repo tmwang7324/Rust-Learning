@@ -2,7 +2,7 @@
 
 Spec: docs/SPEC.md (tickets: docs/TICKETS.md)
 Batch start SHA: 88b74bd (plus the planning-docs commit that follows it)
-Status: running
+Status: done (all layers built and confirmed clean by both reviewers)
 Tests by: claude
 Batch PR: none (user did not ask for a PR)
 Codex review: off (user: no model council)
@@ -30,8 +30,8 @@ The tickets are a strict chain and several share src/error.rs, so each layer has
 ### Layer 3 (fixed point: e35c130)
 | Ticket | Owns | Tests | Blocked by | Status |
 |---|---|---|---|---|
-| T8 scenario, binary | src/scenario.rs, src/main.rs, tests/scenario.rs | tests/scenario.rs | T7 | todo |
-| T9 README | README.md, doc fixes | — | T8 | todo |
+| T8 scenario, binary | src/scenario.rs, src/main.rs, tests/scenario.rs | tests/scenario.rs | T7 | done |
+| T9 README | README.md, doc fixes | — | T8 | done |
 
 ## Review log
 
@@ -59,3 +59,19 @@ Result: both axes CLEAN after round 2.
 | S9 | leave | `Payload::service_kind` is SPEC §6.6 API; exhaustiveness kept | Standards r3 |
 | P1, P3, P4 | fixed d0a3f8a | pinned untested decisions | Spec r2 |
 Result: both axes CLEAN after round 3.
+
+### Layer 3 (e35c130..acaca04, plus doc nits after)
+| ID | Choice | Reason | Confirmed |
+|---|---|---|---|
+| S1 + P3 | fixed 253245c | constant "request failed" context removed; `.context` shown on `scenario::build()`; SPEC §6.12 updated | both r2 |
+| S2 | fixed 253245c | fallback prints `{:#}`; shared `print_ok`; `EMERGENCY_FALLBACK_TEXT` | Standards r2 |
+| S3 | fixed 253245c + a68e0d4 | `ground::merge_runs` with tests; header reads uploaded plans (`Network::satellites`, approved after implementer blocked on a layer 2 file) | both r2 |
+| S4, S7, P5 | fixed 253245c | README accuracy | both r2 |
+| S5 | fixed 253245c | plain match in `run_and_print` | Standards r2 |
+| S6 + P2 | fixed 253245c | §8 numbers asserted ±0.5; sat checks; FALLBACK OK asserted | both r2 |
+| S8 | partly fixed; body type and "stranger" check left | judgement-call smells | Standards r2 |
+| P1 | leave (size overage accepted, recorded in SPEC §10) | trimming would remove tests/docs; **open for the user** | Spec r2 |
+| P4 | fixed (SPEC §6.14 listing) | additive scenario items | Spec r2 |
+| P6 | no action | accepted deviations | Spec r1 |
+| P7, P8, N1, N2 | fixed by orchestrator (docs only) | stale wording, diagram alignment, counts | not re-reviewed (docs-only) |
+Result: both axes CLEAN after round 2.
