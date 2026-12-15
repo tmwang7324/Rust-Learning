@@ -15,10 +15,10 @@ The tickets are a strict chain and several share src/error.rs, so each layer has
 ### Layer 1 (fixed point: d586bc1)
 | Ticket | Owns | Tests | Blocked by | Status |
 |---|---|---|---|---|
-| T1 skeleton, ids, geo | src/lib.rs, src/main.rs, src/ids.rs, src/geo.rs, src/error.rs | inline #[cfg(test)] | none | todo |
-| T2 orbit | src/orbit.rs, src/error.rs | inline | T1 | todo |
-| T3 radio | src/radio.rs | inline | T2 | todo |
-| T4 messages, satellite | src/messages.rs, src/satellite.rs, src/ground.rs, src/services.rs, src/error.rs | inline | T3 | todo |
+| T1 skeleton, ids, geo | src/lib.rs, src/main.rs, src/ids.rs, src/geo.rs, src/error.rs | inline #[cfg(test)] | none | done |
+| T2 orbit | src/orbit.rs, src/error.rs | inline | T1 | done |
+| T3 radio | src/radio.rs | inline | T2 | done |
+| T4 messages, satellite | src/messages.rs, src/satellite.rs, src/ground.rs, src/services.rs, src/error.rs | inline | T3 | done |
 
 ### Layer 2
 | Ticket | Owns | Tests | Blocked by | Status |
@@ -34,3 +34,13 @@ The tickets are a strict chain and several share src/error.rs, so each layer has
 | T9 README | README.md, doc fixes | — | T8 | todo |
 
 ## Review log
+
+### Layer 1 (d586bc1..544d529)
+| ID | Choice | Reason | Confirmed |
+|---|---|---|---|
+| S1 | fixed 544d529 (doc line only) | state precondition; no new constants | Standards reviewer, round 2 |
+| S2 | leave | numbered steps help a learner; reviewer agreed | Standards reviewer, round 2 |
+| P1 | fixed 544d529 | ordering test | Spec reviewer, round 2 |
+| P2 | fixed 544d529 | §7 sanity test | Spec reviewer, round 2 |
+| P3 | fixed 544d529 | non-finite altitude guard | Spec reviewer, round 2 |
+Result: both axes CLEAN after round 2.
