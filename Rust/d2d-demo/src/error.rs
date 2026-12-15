@@ -1,6 +1,7 @@
 //! Error types for the library. Each layer has its own `thiserror` enum.
 
-use crate::ids::SatId;
+use crate::ids::{Imsi, SatId};
+use crate::services::{ServiceError, ServiceKind};
 use thiserror::Error;
 
 /// A problem with how the simulation was configured (bad numbers handed to a constructor).
@@ -71,5 +72,37 @@ pub enum LinkError {
         sat: SatId,
         /// Elevation of the satellite at the gateway, degrees.
         elevation_deg: f64,
+    },
+}
+
+/// Why the core network refused a request.
+///
+/// No `Clone` or `PartialEq`: the `Service` variant holds a `Box<dyn Error>`, which has neither.
+#[derive(Debug, Error)]
+pub enum CoreError {
+    /// The IMSI is not provisioned in the core.
+    #[error("unknown subscriber {0}")]
+    UnknownSubscriber(Imsi),
+    /// The service needs registration and the subscriber has not completed authentication.
+    #[error("subscriber {0} is not registered")]
+    NotRegistered(Imsi),
+    /// An authentication response arrived without a challenge being outstanding.
+    #[error("no pending challenge for {0}")]
+    NoPendingChallenge(Imsi),
+    /// The response did not match what the core computed.
+    #[error("authentication failed for {0}")]
+    AuthFailed(Imsi),
+    /// No service is registered for this kind of payload.
+    #[error("no {0:?} service")]
+    NoService(ServiceKind),
+    /// The service ran and refused. The message does not repeat the source's text: `{:#}`
+    /// prints the whole chain, so repeating it would show it twice.
+    #[error("{kind:?} service refused the request")]
+    Service {
+        /// Which service refused.
+        kind: ServiceKind,
+        /// The service's own error, boxed; downcast it to get the concrete type back.
+        #[source]
+        source: ServiceError,
     },
 }

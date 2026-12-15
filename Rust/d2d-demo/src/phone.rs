@@ -1,5 +1,6 @@
 //! The phone: picks a satellite from broadcast ephemerides and prepares uplink bursts.
 
+use crate::core_network::toy_auth;
 use crate::error::LinkError;
 use crate::geo::GeoPoint;
 use crate::ids::Imsi;
@@ -97,11 +98,9 @@ impl Phone {
         }
     }
 
-    /// Answers the network's challenge with the SIM key.
-    ///
-    /// TEMPORARY (T5): a local stand-in until `core_network::toy_auth` exists (T6).
+    /// Answers the network's challenge with the SIM key (toy auth, NOT real cryptography).
     pub fn answer_challenge(&self, rand: u64) -> u64 {
-        self.sim_key ^ rand
+        toy_auth(self.sim_key, rand)
     }
 }
 
@@ -198,5 +197,7 @@ mod tests {
         let p = phone_at(CELL_1);
         assert_eq!(p.answer_challenge(7), p.answer_challenge(7));
         assert_ne!(p.answer_challenge(7), p.answer_challenge(8));
+        // Same function as the core's: the phone's SIM key is 42 in `phone_at`.
+        assert_eq!(p.answer_challenge(7), toy_auth(42, 7));
     }
 }
