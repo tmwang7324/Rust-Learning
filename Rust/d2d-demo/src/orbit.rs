@@ -34,7 +34,8 @@ impl CircularOrbit {
         raan_deg: f64,
         arg_lat_epoch_deg: f64,
     ) -> Result<Self, ConfigError> {
-        if altitude_m <= 0.0 {
+        // Written so that NaN and infinity are rejected as well as zero and negative values.
+        if !(altitude_m.is_finite() && altitude_m > 0.0) {
             return Err(ConfigError::InvalidAltitude { altitude_m });
         }
         let radius_m = EARTH_RADIUS_M + altitude_m;
@@ -166,6 +167,14 @@ mod tests {
     fn rejects_non_positive_altitude() {
         let err = CircularOrbit::new(0.0, 53.0, 0.0, 0.0).unwrap_err();
         assert!(matches!(err, ConfigError::InvalidAltitude { .. }));
+    }
+
+    #[test]
+    fn rejects_non_finite_altitude() {
+        for bad in [f64::NAN, f64::INFINITY] {
+            let err = CircularOrbit::new(bad, 53.0, 0.0, 0.0).unwrap_err();
+            assert!(matches!(err, ConfigError::InvalidAltitude { .. }));
+        }
     }
 
     #[test]

@@ -360,6 +360,32 @@ mod tests {
     }
 
     #[test]
+    fn checks_run_in_order_snr_before_doppler() {
+        let sat = satellite_with_plan(vec![plan_entry()]);
+        let eph = ephemeris(predicted());
+        // Both the SNR check (30 dB obstruction) and the Doppler check (no pre-compensation)
+        // would fail; the SNR error proves it is evaluated first.
+        let err = sat
+            .relay_uplink(110.0, &path(FARM, 30.0), burst(&eph, 110.0, FARM, false))
+            .unwrap_err();
+        assert!(matches!(err, LinkError::SnrTooLow { .. }));
+    }
+
+    #[test]
+    fn spec_sanity_snr_at_low_elevation_beam_centre() {
+        let a = PhasedArray::default();
+        // (slant range m, scan deg, expected SNR dB) from SPEC section 7.
+        for (slant_m, scan_deg, expected_db) in [(993_000.0, 52.9, 7.5), (1_124_000.0, 56.5, 5.9)] {
+            let gain = a.gain_dbi(0.0, scan_deg);
+            assert_close(
+                uplink_snr_db(-7.0, slant_m, gain, MISC_LOSS_DB),
+                expected_db,
+                0.5,
+            );
+        }
+    }
+
+    #[test]
     fn bad_ephemeris_breaks_the_timing_advance() {
         let sat = satellite_with_plan(vec![plan_entry()]);
         // 20 km of along-track error. At t = 110 s the satellite is far from zenith, so the range

@@ -45,6 +45,7 @@ pub struct Geometry {
 ///
 /// range_rate = (sat.pos - ground) . sat.vel / |sat.pos - ground|; the ground velocity is zero
 /// because the Earth does not rotate in this model.
+/// The caller guarantees `ground != sat.position`: the slant range is a divisor.
 pub fn geometry(ground: Vec3, sat: &StateVector) -> Geometry {
     let line_of_sight = sat.position - ground;
     let slant_range_m = line_of_sight.norm();
