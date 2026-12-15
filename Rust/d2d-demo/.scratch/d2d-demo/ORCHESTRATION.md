@@ -12,7 +12,7 @@ Pauses: none (user asked for a fully autonomous run; agents answer the questions
 ## Layers
 The tickets are a strict chain and several share src/error.rs, so each layer has one implementer that works its tickets in order.
 
-### Layer 1 (fixed point: set at start)
+### Layer 1 (fixed point: d586bc1)
 | Ticket | Owns | Tests | Blocked by | Status |
 |---|---|---|---|---|
 | T1 skeleton, ids, geo | src/lib.rs, src/main.rs, src/ids.rs, src/geo.rs, src/error.rs | inline #[cfg(test)] | none | todo |
