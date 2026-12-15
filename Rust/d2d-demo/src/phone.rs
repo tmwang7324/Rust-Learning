@@ -9,17 +9,33 @@ use crate::orbit::Ephemeris;
 use crate::radio::{
     MIN_ELEVATION_DEG, PHONE_EIRP_DBW, RadioPath, doppler_hz, geometry, one_way_delay_s,
 };
+use std::fmt;
 
 /// A handset with a SIM, a position and (optionally) trees overhead.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct Phone {
-    /// Human-readable name used by the scenario to find the phone.
+    /// Human-readable name. Public because the scenario looks phones up by name and the value is
+    /// plain data that cannot break any invariant.
     pub name: &'static str,
     imsi: Imsi,
     sim_key: u64,
     location: GeoPoint,
     obstruction_db: f64,
     eirp_dbw: f64,
+}
+
+/// Hand-written so the SIM key never ends up in logs or panic messages (derive would print it).
+impl fmt::Debug for Phone {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Phone")
+            .field("name", &self.name)
+            .field("imsi", &self.imsi)
+            .field("sim_key", &"<hidden>")
+            .field("location", &self.location)
+            .field("obstruction_db", &self.obstruction_db)
+            .field("eirp_dbw", &self.eirp_dbw)
+            .finish()
+    }
 }
 
 impl Phone {
@@ -109,28 +125,10 @@ mod tests {
     use super::*;
     use crate::geo::SPEED_OF_LIGHT_M_S;
     use crate::ids::SatId;
-    use crate::orbit::CircularOrbit;
-    use crate::test_util::assert_close;
-
-    const CELL_1: GeoPoint = GeoPoint::new(38.9, -100.5);
+    use crate::test_util::{CELL_1, assert_close, leo_1, leo_2};
 
     fn phone_at(location: GeoPoint) -> Phone {
         Phone::new("p", Imsi::new(1).unwrap(), 42, location)
-    }
-
-    fn leo_1() -> Ephemeris {
-        Ephemeris {
-            sat: SatId(1),
-            orbit: CircularOrbit::passing_over(550_000.0, 53.0, CELL_1, 60.0).unwrap(),
-        }
-    }
-
-    fn leo_2() -> Ephemeris {
-        Ephemeris {
-            sat: SatId(2),
-            orbit: CircularOrbit::passing_over(550_000.0, 53.0, GeoPoint::new(38.9, -102.5), 420.0)
-                .unwrap(),
-        }
     }
 
     #[test]
@@ -183,6 +181,14 @@ mod tests {
         );
         // Approaching satellite: positive Doppler, so the phone shifts down.
         assert!(burst.freq_offset_hz < -20_000.0);
+    }
+
+    #[test]
+    fn debug_output_hides_the_sim_key() {
+        let p = Phone::new("p", Imsi::new(1).unwrap(), 0xDEAD_BEEF, CELL_1);
+        let text = format!("{p:?}");
+        assert!(text.contains("<hidden>"));
+        assert!(!text.contains("3735928559"), "{text}");
     }
 
     #[test]

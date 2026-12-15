@@ -212,14 +212,13 @@ mod tests {
     use crate::ids::Imsi;
     use crate::messages::Payload;
     use crate::orbit::Ephemeris;
-    use crate::test_util::assert_close;
+    use crate::test_util::{CELL_1, assert_close, leo_1};
 
-    const CELL_1: GeoPoint = GeoPoint::new(38.9, -100.5);
     const FARM: GeoPoint = GeoPoint::new(38.95, -100.45);
 
     /// LEO-1 as in the scenario: the NOC's prediction passes over cell-1 at t = 60 s.
     fn predicted() -> CircularOrbit {
-        CircularOrbit::passing_over(550_000.0, 53.0, CELL_1, 60.0).unwrap()
+        leo_1().orbit
     }
 
     fn plan_entry() -> PlanEntry {

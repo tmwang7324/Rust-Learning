@@ -131,8 +131,8 @@ mod tests {
     use super::*;
     use crate::ids::Imsi;
     use crate::messages::Payload;
-    use crate::orbit::CircularOrbit;
     use crate::radio::LinkReport;
+    use crate::test_util::{CELL_1, leo_1, leo_2, sample_link};
 
     #[test]
     fn plan_entry_window_is_half_open() {
@@ -149,7 +149,6 @@ mod tests {
         assert!(!e.is_active(60.0));
     }
 
-    const CELL_1: GeoPoint = GeoPoint::new(38.9, -100.5);
     const GATEWAY: Gateway = Gateway {
         name: "Colorado GW",
         location: GeoPoint::new(39.3, -103.7),
@@ -163,21 +162,8 @@ mod tests {
         }
     }
 
-    /// The two scenario satellites as the NOC predicts them (SPEC section 8).
     fn ephemerides() -> Vec<Ephemeris> {
-        let leo1 = CircularOrbit::passing_over(550_000.0, 53.0, CELL_1, 60.0).unwrap();
-        let leo2 = CircularOrbit::passing_over(550_000.0, 53.0, GeoPoint::new(38.9, -102.5), 420.0)
-            .unwrap();
-        vec![
-            Ephemeris {
-                sat: SatId(1),
-                orbit: leo1,
-            },
-            Ephemeris {
-                sat: SatId(2),
-                orbit: leo2,
-            },
-        ]
+        vec![leo_1(), leo_2()]
     }
 
     /// Is any entry for `cell` in this satellite's plan active at `t_s`?
@@ -237,6 +223,13 @@ mod tests {
         assert_eq!(in_slot_0.len(), 2);
         assert_eq!(in_slot_0[0].beam_id, 0);
         assert_eq!(in_slot_0[1].beam_id, 1);
+        // Mid-pass the second cell's beam is on too, again on LEO-1 and again as beam 1.
+        assert!(covers(&plans, SatId(1), 2, 130.0));
+        assert!(
+            plans[&SatId(1)]
+                .iter()
+                .any(|e| e.cell == CellId(2) && e.beam_id == 1 && e.is_active(130.0))
+        );
     }
 
     #[test]
@@ -265,17 +258,8 @@ mod tests {
             imsi: Imsi::new(1).unwrap(),
             payload: Payload::AttachRequest,
             link: LinkReport {
-                sat: SatId(1),
-                beam_id: 0,
-                cell: CellId(1),
-                elevation_deg: 60.0,
-                slant_range_m: 600_000.0,
-                snr_db: 10.0,
-                doppler_hz: 0.0,
-                doppler_residual_hz: 0.0,
-                timing_residual_s: 0.0,
-                service_delay_s: 0.002,
                 feeder_delay_s: 0.0,
+                ..sample_link(1, 10.0)
             },
         }
     }

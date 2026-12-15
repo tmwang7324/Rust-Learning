@@ -3,18 +3,28 @@
 use crate::ids::{Imsi, SatId};
 use crate::messages::{CoreReply, Payload};
 use crate::radio::{LinkReport, MIN_SNR_VOICE_DB};
+use std::fmt;
 
 /// The error type services return. Boxing lets every service bring its own error enum without the
 /// core knowing them all; callers can still recover the concrete type with `downcast_ref`.
 pub type ServiceError = Box<dyn std::error::Error + Send + Sync>;
 
 /// The kinds of service the core network can offer.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum ServiceKind {
     /// Short text messages.
     Sms,
     /// Emergency calls and emergency texts.
     Emergency,
+}
+
+impl fmt::Display for ServiceKind {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            ServiceKind::Sms => write!(f, "SMS"),
+            ServiceKind::Emergency => write!(f, "emergency"),
+        }
+    }
 }
 
 /// What the core tells a service about the request it is handling.
@@ -146,46 +156,33 @@ impl Service for EmergencyService {
 mod tests {
     use super::*;
     use crate::geo::GeoPoint;
-    use crate::ids::CellId;
+    use crate::test_util::{CELL_1, sample_link, sms};
 
     fn ctx_with_snr(snr_db: f64) -> ServiceContext {
         ServiceContext {
             imsi: Imsi::new(1).unwrap(),
             registered: true,
-            link: LinkReport {
-                sat: SatId(1),
-                beam_id: 0,
-                cell: CellId(1),
-                elevation_deg: 60.0,
-                slant_range_m: 600_000.0,
-                snr_db,
-                doppler_hz: 0.0,
-                doppler_residual_hz: 0.0,
-                timing_residual_s: 0.0,
-                service_delay_s: 0.002,
-                feeder_delay_s: 0.002,
-            },
+            link: sample_link(1, snr_db),
             path_switched_from: None,
         }
     }
 
-    fn sms(to: &str, body: &str) -> Payload {
-        Payload::Sms {
-            to: to.into(),
-            body: body.into(),
-        }
+    fn here() -> GeoPoint {
+        CELL_1
     }
 
-    fn here() -> GeoPoint {
-        GeoPoint::new(38.9, -100.5)
+    #[test]
+    fn service_kind_displays_for_error_messages() {
+        assert_eq!(ServiceKind::Sms.to_string(), "SMS");
+        assert_eq!(ServiceKind::Emergency.to_string(), "emergency");
     }
 
     #[test]
     fn sms_accepts_exactly_160_characters_and_numbers_receipts_from_one() {
         let mut svc = SmsService::default();
         let ctx = ctx_with_snr(10.0);
-        let r1 = svc.handle(&ctx, &sms("mum", &"a".repeat(160))).unwrap();
-        let r2 = svc.handle(&ctx, &sms("mum", "hi")).unwrap();
+        let r1 = svc.handle(&ctx, &sms(&"a".repeat(160))).unwrap();
+        let r2 = svc.handle(&ctx, &sms("hi")).unwrap();
         assert!(matches!(r1, CoreReply::Delivered { receipt: 1, .. }));
         assert!(matches!(r2, CoreReply::Delivered { receipt: 2, .. }));
     }
@@ -194,12 +191,12 @@ mod tests {
     fn sms_161_characters_is_too_long_and_uses_no_receipt() {
         let mut svc = SmsService::default();
         let ctx = ctx_with_snr(10.0);
-        let err = svc.handle(&ctx, &sms("mum", &"a".repeat(161))).unwrap_err();
+        let err = svc.handle(&ctx, &sms(&"a".repeat(161))).unwrap_err();
         assert_eq!(
             err.downcast_ref::<SmsError>(),
             Some(&SmsError::TooLong { len: 161, max: 160 })
         );
-        let ok = svc.handle(&ctx, &sms("mum", "hi")).unwrap();
+        let ok = svc.handle(&ctx, &sms("hi")).unwrap();
         assert!(matches!(ok, CoreReply::Delivered { receipt: 1, .. }));
     }
 
@@ -208,7 +205,7 @@ mod tests {
         // 160 two-byte characters are 320 bytes but still one legal message.
         let mut svc = SmsService::default();
         assert!(
-            svc.handle(&ctx_with_snr(10.0), &sms("mum", &"é".repeat(160)))
+            svc.handle(&ctx_with_snr(10.0), &sms(&"é".repeat(160)))
                 .is_ok()
         );
     }
@@ -216,7 +213,11 @@ mod tests {
     #[test]
     fn sms_without_recipient_is_refused() {
         let mut svc = SmsService::default();
-        let err = svc.handle(&ctx_with_snr(10.0), &sms("", "hi")).unwrap_err();
+        let no_recipient = Payload::Sms {
+            to: String::new(),
+            body: "hi".into(),
+        };
+        let err = svc.handle(&ctx_with_snr(10.0), &no_recipient).unwrap_err();
         assert_eq!(err.downcast_ref::<SmsError>(), Some(&SmsError::NoRecipient));
     }
 
@@ -225,7 +226,7 @@ mod tests {
         let mut svc = SmsService::default();
         let mut ctx = ctx_with_snr(10.0);
         ctx.path_switched_from = Some(SatId(1));
-        let reply = svc.handle(&ctx, &sms("mum", "hi")).unwrap();
+        let reply = svc.handle(&ctx, &sms("hi")).unwrap();
         assert_eq!(
             reply,
             CoreReply::Delivered {
@@ -271,9 +272,7 @@ mod tests {
     #[test]
     fn emergency_rejects_other_payloads() {
         let mut svc = EmergencyService::default();
-        let err = svc
-            .handle(&ctx_with_snr(10.0), &sms("mum", "hi"))
-            .unwrap_err();
+        let err = svc.handle(&ctx_with_snr(10.0), &sms("hi")).unwrap_err();
         assert_eq!(err.to_string(), "unsupported payload");
     }
 }

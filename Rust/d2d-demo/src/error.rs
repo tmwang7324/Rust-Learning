@@ -94,11 +94,11 @@ pub enum CoreError {
     #[error("authentication failed for {0}")]
     AuthFailed(Imsi),
     /// No service is registered for this kind of payload.
-    #[error("no {0:?} service")]
+    #[error("no {0} service")]
     NoService(ServiceKind),
     /// The service ran and refused. The message does not repeat the source's text: `{:#}`
     /// prints the whole chain, so repeating it would show it twice.
-    #[error("{kind:?} service refused the request")]
+    #[error("{kind} service refused the request")]
     Service {
         /// Which service refused.
         kind: ServiceKind,

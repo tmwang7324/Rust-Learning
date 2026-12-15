@@ -4,15 +4,17 @@ use crate::error::CoreError;
 use crate::ids::{Imsi, SatId};
 use crate::messages::{CoreReply, Payload, RelayedFrame};
 use crate::services::{EmergencyService, Service, ServiceContext, ServiceKind, SmsService};
+use std::collections::BTreeMap;
 use std::collections::hash_map::DefaultHasher;
-use std::collections::{BTreeMap, HashMap};
 use std::hash::{Hash, Hasher};
 
 /// TOY challenge-response. NOT 5G-AKA and NOT real cryptography: `DefaultHasher` is a general
 /// purpose hash with no security promise. It only shows the shape of the exchange: the SIM and
 /// the core both hold `key`, the core sends a random `rand`, and the phone proves it knows `key`
 /// by returning the same function of `(key, rand)`. `DefaultHasher::new()` uses fixed keys, so
-/// the result is the same on every run, which keeps the demo deterministic.
+/// the result is repeatable run after run, which keeps the demo deterministic. But std leaves
+/// the hash algorithm unspecified, so the values are only stable within one toolchain: a Rust
+/// upgrade may change them.
 pub fn toy_auth(key: u64, rand: u64) -> u64 {
     let mut hasher = DefaultHasher::new();
     (key, rand).hash(&mut hasher);
@@ -61,8 +63,7 @@ pub struct CoreNetwork {
     /// Outstanding challenges: imsi -> rand.
     pending: BTreeMap<Imsi, u64>,
     contexts: BTreeMap<Imsi, UeContext>,
-    /// Lookup only (never iterated), so a `HashMap` is fine here.
-    services: HashMap<ServiceKind, Box<dyn Service>>,
+    services: BTreeMap<ServiceKind, Box<dyn Service>>,
     rng: XorShift64,
 }
 
@@ -73,7 +74,7 @@ impl CoreNetwork {
             subscribers: BTreeMap::new(),
             pending: BTreeMap::new(),
             contexts: BTreeMap::new(),
-            services: HashMap::new(),
+            services: BTreeMap::new(),
             rng: XorShift64::new(seed),
         };
         core.register_service(ServiceKind::Sms, Box::new(SmsService::default()));
@@ -101,13 +102,16 @@ impl CoreNetwork {
 
     /// Processes one frame that came through the gateway.
     pub fn handle(&mut self, frame: RelayedFrame) -> Result<CoreReply, CoreError> {
-        match frame.payload.service_kind() {
-            Some(kind) => self.serve(kind, frame),
-            // `service_kind` is `None` only for the two registration payloads.
-            None => match frame.payload {
-                Payload::AuthResponse { res } => self.authenticate(frame.imsi, res, frame.link.sat),
-                _ => self.challenge(frame.imsi),
-            },
+        let imsi = frame.imsi;
+        // Listing every variant (no wildcard) means a new `Payload` variant will not compile until
+        // someone decides what the core does with it.
+        match &frame.payload {
+            Payload::AttachRequest => self.challenge(imsi),
+            Payload::AuthResponse { res } => self.authenticate(imsi, *res, frame.link.sat),
+            Payload::Sms { .. } => self.serve(ServiceKind::Sms, frame),
+            Payload::EmergencyCall { .. } | Payload::EmergencyText { .. } => {
+                self.serve(ServiceKind::Emergency, frame)
+            }
         }
     }
 
@@ -140,6 +144,11 @@ impl CoreNetwork {
     }
 
     /// Dispatches a service payload, applying the registration and path-switch rules.
+    ///
+    /// The serving-satellite context is updated BEFORE the service runs and stays updated even
+    /// if the service then refuses: the phone really did move to the new satellite, whatever
+    /// happens to its request. The refused request's error carries no switch information, and
+    /// the next request via the same satellite reports `path_switched_from: None`.
     fn serve(&mut self, kind: ServiceKind, frame: RelayedFrame) -> Result<CoreReply, CoreError> {
         let imsi = frame.imsi;
         let registered = self.is_registered(imsi);
@@ -177,9 +186,8 @@ impl CoreNetwork {
 mod tests {
     use super::*;
     use crate::geo::GeoPoint;
-    use crate::ids::CellId;
-    use crate::radio::LinkReport;
     use crate::services::SmsError;
+    use crate::test_util::{sample_link, sms};
 
     const KEY: u64 = 0xABCD;
 
@@ -198,26 +206,7 @@ mod tests {
         RelayedFrame {
             imsi: who,
             payload,
-            link: LinkReport {
-                sat: SatId(sat),
-                beam_id: 0,
-                cell: CellId(1),
-                elevation_deg: 60.0,
-                slant_range_m: 600_000.0,
-                snr_db,
-                doppler_hz: 0.0,
-                doppler_residual_hz: 0.0,
-                timing_residual_s: 0.0,
-                service_delay_s: 0.002,
-                feeder_delay_s: 0.002,
-            },
-        }
-    }
-
-    fn sms(body: &str) -> Payload {
-        Payload::Sms {
-            to: "mum".into(),
-            body: body.into(),
+            link: sample_link(sat, snr_db),
         }
     }
 
@@ -268,9 +257,14 @@ mod tests {
         core.handle(frame(imsi(1), Payload::AttachRequest, 1, 10.0))
             .unwrap();
         let bad = Payload::AuthResponse { res: 0 };
-        let err = core.handle(frame(imsi(1), bad, 1, 10.0)).unwrap_err();
+        let err = core
+            .handle(frame(imsi(1), bad.clone(), 1, 10.0))
+            .unwrap_err();
         assert!(matches!(err, CoreError::AuthFailed(_)));
         assert!(!core.is_registered(imsi(1)));
+        // The wrong answer used up the challenge: a second response has nothing to answer.
+        let err = core.handle(frame(imsi(1), bad, 1, 10.0)).unwrap_err();
+        assert!(matches!(err, CoreError::NoPendingChallenge(_)));
     }
 
     #[test]
@@ -336,6 +330,36 @@ mod tests {
                 ..
             }
         ));
+    }
+
+    #[test]
+    fn emergency_text_works_without_registration() {
+        let mut core = core();
+        let text = Payload::EmergencyText {
+            location: GeoPoint::new(0.0, 0.0),
+            body: "help".into(),
+        };
+        let reply = core.handle(frame(imsi(999), text, 1, 10.0)).unwrap();
+        assert!(matches!(reply, CoreReply::Delivered { receipt: 1, .. }));
+    }
+
+    #[test]
+    fn path_switch_persists_even_when_the_service_refuses() {
+        let mut core = core();
+        attach(&mut core, imsi(1), 1);
+        // Over-length SMS via LEO-2: the service refuses, but the phone has moved.
+        let err = core
+            .handle(frame(imsi(1), sms(&"a".repeat(200)), 2, 10.0))
+            .unwrap_err();
+        assert!(matches!(err, CoreError::Service { .. }));
+        let ok = core.handle(frame(imsi(1), sms("hi"), 2, 10.0)).unwrap();
+        assert_eq!(
+            ok,
+            CoreReply::Delivered {
+                receipt: 1,
+                path_switched_from: None
+            }
+        );
     }
 
     #[test]

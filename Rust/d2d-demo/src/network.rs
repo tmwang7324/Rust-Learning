@@ -58,14 +58,6 @@ impl Network {
 
     /// Sends `payload` from `phone` through the whole chain: select a satellite, prepare the
     /// burst, relay it, pass the gateway, then let the core handle it.
-    ///
-    /// Borrowing: `sat` borrows `self.satellites` and `eph` borrows `self.ephemerides`, while
-    /// `self.core.handle` needs `&mut self.core`. The satellite borrow ends at the owned
-    /// `RelayedFrame` and the `Copy` `StateVector`: `sat` is not used after `truth_state`
-    /// (non-lexical lifetimes end a borrow at its last use). Even without that, the borrows
-    /// touch different fields, which the compiler allows. What would NOT compile is calling a
-    /// `&self` method of `Network` while `self.core` is borrowed mutably: such a method borrows
-    /// the whole struct.
     pub fn uplink(
         &mut self,
         t_s: f64,
@@ -82,7 +74,13 @@ impl Network {
             .ok_or(NetworkError::UnknownSatellite(eph.sat))?;
         let frame = sat.relay_uplink(t_s, &phone.radio_path(), burst)?;
         let sat_state = sat.truth_state(t_s);
-        // The satellite borrow ends here: `frame` and `sat_state` are owned values.
+        // The satellite borrow ends here. `sat` borrows `self.satellites` and is not used after
+        // `truth_state`; `frame` and `sat_state` are owned (`Copy`) values, so nothing below
+        // still points into `self.satellites`. Non-lexical lifetimes end a borrow at its last
+        // use, not at the end of the block. `eph` still borrows `self.ephemerides` and the
+        // core needs `&mut self.core`; those are different fields, which the compiler allows.
+        // What would NOT compile is calling a `&self` method of `Network` while `self.core` is
+        // borrowed mutably: such a method borrows the whole struct.
 
         let frame = self.gateway.receive(eph.sat, &sat_state, frame)?;
         let link = frame.link.clone();
@@ -120,10 +118,9 @@ mod tests {
     use crate::error::{CoreError, LinkError};
     use crate::geo::GeoPoint;
     use crate::ids::{CellId, Imsi, SatId};
-    use crate::orbit::CircularOrbit;
     use crate::satellite::PhasedArray;
+    use crate::test_util::{CELL_1, leo_1, leo_2, sms};
 
-    const CELL_1: GeoPoint = GeoPoint::new(38.9, -100.5);
     const KEY: u64 = 0x1234;
 
     fn farm() -> Phone {
@@ -167,33 +164,11 @@ mod tests {
     }
 
     fn predicted() -> Vec<Ephemeris> {
-        vec![
-            Ephemeris {
-                sat: SatId(1),
-                orbit: CircularOrbit::passing_over(550_000.0, 53.0, CELL_1, 60.0).unwrap(),
-            },
-            Ephemeris {
-                sat: SatId(2),
-                orbit: CircularOrbit::passing_over(
-                    550_000.0,
-                    53.0,
-                    GeoPoint::new(38.9, -102.5),
-                    420.0,
-                )
-                .unwrap(),
-            },
-        ]
+        vec![leo_1(), leo_2()]
     }
 
     fn network() -> Network {
         network_with(predicted(), satellites(&[1, 2]))
-    }
-
-    fn sms(body: &str) -> Payload {
-        Payload::Sms {
-            to: "mum".into(),
-            body: body.into(),
-        }
     }
 
     #[test]
