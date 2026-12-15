@@ -370,6 +370,7 @@ pub type ServiceError = Box<dyn std::error::Error + Send + Sync>;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum ServiceKind { Sms, Emergency }
+impl fmt::Display for ServiceKind { /* "SMS", "emergency" (review S5: Display, not Debug, in error text) */ }
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct ServiceContext { pub imsi: Imsi, pub registered: bool, pub link: LinkReport,
@@ -466,8 +467,8 @@ pub enum CoreError {
     #[error("subscriber {0} is not registered")] NotRegistered(Imsi),
     #[error("no pending challenge for {0}")] NoPendingChallenge(Imsi),
     #[error("authentication failed for {0}")] AuthFailed(Imsi),
-    #[error("no {0:?} service")] NoService(ServiceKind),
-    #[error("{kind:?} service refused the request")]
+    #[error("no {0} service")] NoService(ServiceKind),
+    #[error("{kind} service refused the request")]
     Service { kind: ServiceKind, #[source] source: ServiceError },
 }
 
@@ -490,7 +491,7 @@ LinkError  --#[from]--> NetworkError::Link
 CoreError  --#[from]--> NetworkError::Core
 NetworkError --?/anyhow::Error::from + .context("t=70s cabin: emergency call")--> main
 main: println!("{err:#}")  =>  "t=70s cabin: emergency call: core network rejected the request:
-                                Emergency service refused the request: voice needs 3.0 dB SNR, link has -2.2 dB"
+                                emergency service refused the request: voice needs 3.0 dB SNR, link has -2.2 dB"
 main: err.chain().find_map(|e| e.downcast_ref::<EmergencyError>()) => fallback to EmergencyText
 ```
 
