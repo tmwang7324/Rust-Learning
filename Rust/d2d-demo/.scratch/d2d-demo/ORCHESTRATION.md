@@ -27,7 +27,7 @@ The tickets are a strict chain and several share src/error.rs, so each layer has
 | T6 services, core | src/services.rs, src/core_network.rs, src/error.rs, src/phone.rs | inline | T5 | done |
 | T7 network | src/network.rs, src/error.rs | inline | T6 | done |
 
-### Layer 3
+### Layer 3 (fixed point: e35c130)
 | Ticket | Owns | Tests | Blocked by | Status |
 |---|---|---|---|---|
 | T8 scenario, binary | src/scenario.rs, src/main.rs, tests/scenario.rs | tests/scenario.rs | T7 | todo |
