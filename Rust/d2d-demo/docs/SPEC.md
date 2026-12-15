@@ -681,6 +681,9 @@ Integration tests (`tests/scenario.rs`):
 
 If a file blows its budget by > 30 %, simplify before adding.
 
+**Actual, after build and review (layer 3 review P1, orchestrator decision).** `src/` is 3 438 lines: ≈ 2 030 non-test (code + doc comments) and ≈ 1 410 in-file unit tests (98 tests); `tests/scenario.rs` 165. Per file (total / non-test): satellite 426/212, core_network 398/186, ground 319/149, services 278/154, network 267/120, scenario 262/236, radio 241/143, orbit 216/124, phone 209/122, messages 204/141, geo 189/126, error 159/135, main 112/112, ids 81/55, lib 77/17.
+Decision: the overage was **accepted, not trimmed**. It comes from (1) a doc comment on every public item (§5), (2) review rounds that added tests pinning decided behaviour, and (3) shared test fixtures. The non-test code is about 2× the original logic estimate. The budget was a planning guess made before those rules were applied. Trimming would remove tests or docs a learner needs. Open for the user to overrule: candidates to simplify first are `satellite.rs` and `core_network.rs`.
+
 ## 11. Acceptance criteria
 
 1. `cargo build` succeeds with no warnings.
