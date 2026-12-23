@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>D2D visual guide</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e1719);--ink:light-dark(#142024,#e8eeee);--mute:light-dark(#526268,#a2b1b4);--line:light-dark(#d5dddf,#2c3b3f);--soft:light-dark(#eaf3f4,#17262a);--teal:light-dark(#0b5566,#74c6d6);--hot:light-dark(#c23c0a,#ff8d5c);--ok:light-dark(#18704a,#63cf9b);--deep:#0c3f4d}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Avenir Next","Segoe UI",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,60px) max(5vw,16px)}
+.band>*{max-width:1200px;margin-inline:auto}
+.top{padding-bottom:20px}
+.dark{background:var(--deep);color:#eef6f6;--line:#3b6a76;--mute:#b5d0d5;--soft:#134e5e;--teal:#9fe0ec;--hot:#ffa27a;--ok:#8be3b8}
+h1{font-size:clamp(32px,5vw,50px);line-height:1.05;margin:0 auto 12px;letter-spacing:-.02em}
+h2{font-size:clamp(26px,3.4vw,36px);line-height:1.1;margin:0 auto 10px;letter-spacing:-.01em}
+h3{font-size:21px;line-height:1.25;margin:0 0 8px}
+p{max-width:68ch;margin:0 0 12px}.band>p{margin-inline:auto;max-width:1200px}.band>p>span{display:block;max-width:70ch}
+svg{display:block;width:100%}svg text{font-family:inherit}
+#scene{background:linear-gradient(#0c3140,#2d6d78 55%,#eba873 92%)}
+.ctl{display:flex;flex-wrap:wrap;gap:12px 22px;align-items:end;padding:16px 0}
+label{font-size:14px;color:var(--mute);display:block}
+label b{color:var(--ink);font-variant-numeric:tabular-nums}.dark label b{color:#fff}
+input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--hot);display:block}
+select,button{font:inherit;min-height:44px;padding:8px 14px;border:1px solid var(--mute);border-radius:6px;background:var(--bg);color:var(--ink)}
+.dark button{background:transparent;color:#fff}
+button{cursor:pointer}button:hover{border-color:var(--hot)}
+.main{background:var(--hot);border-color:var(--hot);color:light-dark(#fff,#1c0d06)}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--hot);vertical-align:-4px;margin:0 8px 0 0}
+.chk{min-height:44px;display:flex;align-items:center;color:inherit}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.grow{flex:1 1 260px}
+.tries{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}.tries button{font-size:14px}
+#verdict{font-size:20px;font-weight:600;margin:0 0 14px;max-width:none;min-height:2.6em}
+.gates{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);padding:0;list-style:none}
+.gates li{background:var(--bg);padding:12px}
+.gates b{display:block;font-size:22px;font-variant-numeric:tabular-nums;line-height:1.2}
+.gates small,.gates span{display:block;font-size:14px;line-height:1.35;color:var(--mute)}
+.gates .q{color:var(--ink);font-weight:600;margin-bottom:6px}
+.gates .bad{background:var(--hot)}.gates .bad *{color:light-dark(#fff,#1c0d06)}
+.gates .skip{opacity:.55}.gates .good b{color:var(--ok)}
+.lab{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:20px 44px;padding:36px 0;border-top:1px solid var(--line)}
+.lab .fig{align-self:center}.say{font-weight:600;min-height:3.1em;margin:8px 0 0}
+.is{font-size:18px}
+.t{color:inherit;text-decoration:underline dotted 2px;text-decoration-color:var(--hot);text-underline-offset:4px;cursor:help;background:none;border:0;padding:0;min-height:0;font:inherit;display:inline}
+.dark .t{color:inherit}
+#pop{position:absolute;z-index:9;width:min(340px,calc(100vw - 32px));background:var(--ink);color:var(--bg);padding:14px 16px;border-radius:6px;font-size:15px;line-height:1.45;box-shadow:0 6px 24px #0006}
+#pop b{display:block}
+.dev{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,9fr);gap:12px 40px;padding:28px 0;border-top:1px solid var(--line)}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th{font-size:14px;color:var(--mute);font-weight:500}
+td,th{text-align:left;vertical-align:top;padding:9px 14px 9px 0;border-bottom:1px solid var(--line)}
+td:nth-child(1){font-weight:600;width:23%}td:nth-child(2){font-variant-numeric:tabular-nums;width:20%;color:var(--teal);font-weight:600}
+td:nth-child(3){width:32%}
+#g{columns:3 300px;column-gap:40px;margin-top:20px}
+#g div{break-inside:avoid;padding:0 0 16px}#g dt{font-weight:700}#g dd{margin:0;font-size:15px}
+#q{font:inherit;width:min(100%,420px);height:46px;padding:0 14px;border:1px solid var(--mute);border-radius:6px;background:var(--bg);color:var(--ink)}
+.note{font-size:14px;color:var(--mute)}
+code{font:.9em ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere}
+.bars{display:grid;gap:7px}.bars div{display:grid;grid-template-columns:minmax(0,11em) 1fr 6.2em;gap:10px;align-items:center;font-size:14px}
+.bars i{display:block;height:20px;position:relative;background:var(--soft)}.bars i u{position:absolute;top:0;bottom:0}
+.bars span:last-child{white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+@media(max-width:760px){.lab,.dev{grid-template-columns:minmax(0,1fr)}thead{display:none}tr{display:block;padding:10px 0;border-bottom:1px solid var(--line)}td,td:nth-child(n){display:block;width:auto;border:0;padding:1px 0}td:nth-child(4)::before{content:'If wrong: ';color:var(--hot)}.bars div{grid-template-columns:7.6em 1fr 5.8em}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+
+<section class="band top">
+<h1>How a phone reaches a satellite</h1>
+<p><span>One message goes from phone to satellite to ground station to the carrier. Drag time to fly the satellites over Kansas and see which check lets the message through or stops it. Any <button class="t" data-t="term">underlined word</button> opens a plain definition.</span></p>
+</section>
+<svg id="scene" role="img" aria-label="Side view: a phone sends a message up to a passing satellite, which relays it down to a ground station and on to the carrier core"></svg>
+<section class="band" style="padding-top:4px">
+<div class="ctl">
+<button id="play" class="main">Play the pass</button>
+<label class="grow" for="time">Time <b id="timeV"></b><input type="range" id="time" min="0" max="599" value="50"></label>
+<label for="who">Phone<br><select id="who"><option value="farm">Farm, open sky</option><option value="cabin">Cabin, under trees</option><option value="hiker">Hiker in Nebraska</option><option value="lisbon">Lisbon, no coverage</option></select></label>
+<label for="msg">Sending<br><select id="msg"><option value="text">A text</option><option value="voice">A voice call</option></select></label>
+</div>
+<div class="ctl" style="padding-top:0">
+<label class="grow" for="err">How wrong the <button class="t" data-t="eph">ephemeris</button> is <b id="errV"></b><input type="range" id="err" min="0" max="20000" step="50" value="150"></label>
+<label class="chk" for="ta"><input type="checkbox" id="ta" checked>Phone sends early</label>
+<label class="chk" for="pre"><input type="checkbox" id="pre" checked>Phone corrects its frequency</label>
+</div>
+<div class="tries" id="tries"></div>
+<p id="verdict" aria-live="polite"></p>
+<ol class="gates" id="gates"></ol>
+<p class="note" style="margin-top:12px"><span>The formulas and limits are the ones in your Rust demo. This page assumes the phone is already registered. Side view: distances are to scale from the phone, but buildings are placed where they are easy to see.</span></p>
+</section>
+
+<section class="band" style="padding-top:0">
+<h2>The jargon, one idea at a time</h2>
+<p><span>Read these in order. Each one uses the word before it.</span></p>
+
+<article class="lab" id="burst"><div>
+<h3>A burst is one short transmission</h3>
+<p class="is">The phone's radio is silent, switches on for about a millisecond, sends a chunk of data, and goes silent again. That chunk is a burst.</p>
+<p>Think of a walkie-talkie: press, speak, release. Phones share the same airwaves, so each gets a brief turn instead of talking all the time. A long message is just many bursts.</p>
+<p>A burst is made of <button class="t" data-t="sym">symbols</button>, like syllables in a word. Each symbol starts with a small spare piece called the <button class="t" data-t="cp">cyclic prefix</button>.</p>
+<p class="note">In your code, <code>UplinkBurst</code> stands for one whole message: who sent it, the payload, how early it was sent, the frequency correction and the power.</p>
+</div><div class="fig"><svg id="fBurst" role="img" aria-label="Zooming in: ten milliseconds with one burst, one burst of 14 symbols, one symbol with its cyclic prefix"></svg></div></article>
+
+<article class="lab" id="grid"><div>
+<h3>The receiver listens on a fixed time grid</h3>
+<p class="is">The satellite's receiver cuts time into equal boxes and reads exactly one symbol from each box. It does not wait for you. If your symbols land off the grid, it reads the end of one and the start of the next, mixed together.</p>
+<p>Imagine a camera on a conveyor belt that fires every second. Each item has to be under the lens when it fires.</p>
+<p>The <button class="t" data-t="cp">cyclic prefix</button> is the slack. It is padding the receiver throws away, so a symbol can arrive up to 4.69 µs late and nothing useful is lost. A microsecond (µs) is a millionth of a second.</p>
+</div><div class="fig"><svg id="fGrid" role="img" aria-label="Receiver reading windows above, arriving symbols below"></svg>
+<label for="late">The burst arrives late by <b id="lateV"></b><input type="range" id="late" min="0" max="40" step="0.1" value="2"></label><p class="say" id="gridS"></p>
+<p class="note">Arriving early is a problem too. The demo uses one simple rule: at most 4.69 µs off in either direction.</p></div></article>
+
+<article class="lab" id="adv"><div>
+<h3>Timing advance: send early to land on time</h3>
+<p class="is">Radio takes about 2 to 4 ms to reach the satellite. To land in its box on the grid, the burst has to leave before its box begins.</p>
+<p>The phone sets its clock by listening to the satellite, and that signal also took time to arrive. So the phone's clock runs late by one trip, and its burst needs another trip. It makes up for both by sending early by the <strong>round trip</strong>: 2 × distance ÷ speed of light.</p>
+<p>In the drawing, time runs left to right and each slanted line is a signal in flight.</p>
+</div><div class="fig"><svg id="fTa" role="img" aria-label="Time diagram of a tick going down to the phone and a burst going back up"></svg>
+<label for="dist">Distance to the satellite <b id="distV"></b><input type="range" id="dist" min="550" max="1120" step="1" value="800"></label>
+<label class="chk" for="ta2"><input type="checkbox" id="ta2" checked>Use timing advance</label><p class="say" id="taS"></p></div></article>
+
+<article class="lab" id="ephem"><div>
+<h3>The ephemeris is the satellite's timetable</h3>
+<p class="is">An ephemeris (eh-FEM-er-iss) is a small set of numbers that lets you calculate where a satellite is, and how fast it is moving, at any moment.</p>
+<p>The satellite broadcasts it and the phone does the maths. That gives the phone the distance, which sets how early to send, and the speed toward or away from it, which sets the frequency correction. The planner on the ground uses it to schedule beams.</p>
+<p>It is a prediction, so it is always slightly wrong. In the demo the real satellite is 150 m further along than predicted, which is harmless. Drag the error up to see when it starts to matter.</p>
+<p class="note">In your code, <code>Ephemeris</code> holds the satellite's id and its orbit: size, tilt, direction, starting point and speed.</p>
+</div><div class="fig"><svg id="fEph" role="img" aria-label="The predicted satellite and the real one, separated along the orbit"></svg>
+<label for="err2">Prediction error <b id="err2V"></b><input type="range" id="err2" min="0" max="20000" step="50" value="4000"></label><p class="say" id="ephS"></p>
+<p class="note">Farm phone at 110 s. The gap between the two satellites is drawn larger than life.</p></div></article>
+
+<article class="lab" id="dop"><div>
+<h3>Doppler: motion changes the frequency</h3>
+<p class="is">A siren sounds higher as it comes toward you and lower as it leaves. Radio does the same. The satellite moves at 7.6 km/s, enough to shift the phone's signal by up to about 40 kHz.</p>
+<p>The phone's data sits in narrow lanes 15 kHz wide (<button class="t" data-t="sub">subcarriers</button>). A 40 kHz shift moves everything more than two lanes over.</p>
+<p>So the phone works out the shift from the ephemeris and sends off-key by the opposite amount. This is <strong>pre-compensation</strong>. What is left over is the <button class="t" data-t="res">residual</button>, about 10 Hz in the demo.</p>
+</div><div class="fig"><svg id="fDop" role="img" aria-label="Wavefronts squeezed ahead of the moving satellite and stretched behind it"></svg>
+<label for="dt">Satellite pass <b id="dtV"></b><input type="range" id="dt" min="0" max="120" value="25"></label>
+<label class="chk" for="pre2"><input type="checkbox" id="pre2">Phone pre-compensates</label><p class="say" id="dopS"></p><p class="note">Drawn as waves leaving the satellite because that is easier to see. The phone’s signal going up is shifted by the same amount.</p></div></article>
+
+<article class="lab" id="link"><div>
+<h3>SNR: is the signal louder than the hiss?</h3>
+<p class="is">Every receiver hears a faint background hiss, called noise. <button class="t" data-t="snr">SNR</button> compares your signal with that hiss.</p>
+<p>It is measured in <button class="t" data-t="db">decibels</button>, which turn multiplying into adding: +10 dB is ten times stronger, +3 dB is about double, and 0 dB means equal. Below 0 the signal is weaker than the hiss, and slow, repeated text can still get through.</p>
+<p>A <strong>link budget</strong> is the running total. Start with the phone's power, subtract what distance and trees take away, add what the satellite's antenna gains, then compare with the noise.</p>
+</div><div class="fig"><div class="bars" id="fBud"></div>
+<label for="tree">Trees and walls in the way <b id="treeV"></b><input type="range" id="tree" min="0" max="30" step="1" value="16"></label>
+<label for="d2">Distance <b id="d2V"></b><input type="range" id="d2" min="550" max="1120" value="556"></label><p class="say" id="budS"></p></div></article>
+
+<article class="lab" id="beam"><div>
+<h3>A beam is a spotlight, and it follows a schedule</h3>
+<p class="is">The satellite's antenna is a flat panel of many small elements (a <button class="t" data-t="pa">phased array</button>). By timing them carefully it aims radio energy like a torch, with nothing moving.</p>
+<p>The demo's beam is 3° wide, a circle roughly 29 km across when the satellite is straight above. Move away from the centre and the signal fades. More than 1.5° off, the demo says you are not in the beam.</p>
+<p>The satellite does not search for phones. The planner on the ground writes a <strong>beam plan</strong> in 30-second <button class="t" data-t="slot">slots</button>, saying which patch of ground (<button class="t" data-t="cell">cell</button>) each beam lights, and uploads it ahead of time.</p>
+</div><div class="fig"><svg id="fBeam" role="img" aria-label="Antenna gain falling away from the centre of the beam"></svg>
+<label for="off">Phone's distance from the beam centre <b id="offV"></b><input type="range" id="off" min="0" max="30" step="0.5" value="5"></label><p class="say" id="beamS"></p>
+<h3 style="margin-top:22px">The demo's beam plan, 0 to 600 s</h3><div id="plan"></div></div></article>
+</section>
+
+<section class="band dark">
+<h2>What each device needs to know</h2>
+<p><span>The numbers are live for the phone and time you picked at the top: <strong id="nowWhat"></strong>. The phone and planner work from the ephemeris, which is a prediction. The satellite and gateway deal with what really happens.</span></p>
+<div id="devs"></div>
+</section>
+
+<section class="band">
+<h2>Glossary</h2>
+<p><label for="q">Find a word</label><input id="q" type="search" placeholder="Try SNR or gateway" autocomplete="off"></p>
+<dl id="g"></dl>
+<p class="note" style="margin-top:20px"><span>Simplifications kept from the demo: the Earth is a sphere that does not rotate, orbits are circles, and only the uplink is modelled. The limits of 25°, 10°, −6 dB, 3 dB and 1,500 Hz are illustrative choices. The 4.69 µs cyclic prefix is the real LTE value.</span></p>
+</section>
+<div id="pop" hidden role="status"></div>
+
+<script>
+{
+const $=id=>document.getElementById(id), R=Math.PI/180, C=299792458, F=1.9e9, RE=6371000, MU=3.986004418e14, CP=4.69;
+/* ---- physics: a port of geo.rs, orbit.rs, radio.rs, satellite.rs, ground.rs ---- */
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2], sub=(a,b)=>a.map((v,i)=>v-b[i]), mul=(a,k)=>a.map(v=>v*k), len=a=>Math.sqrt(dot(a,a));
+const ang=(a,b)=>Math.acos(Math.max(-1,Math.min(1,dot(a,b)/len(a)/len(b))))/R;
+const ecef=([la,lo])=>mul([Math.cos(la*R)*Math.cos(lo*R),Math.cos(la*R)*Math.sin(lo*R),Math.sin(la*R)],RE);
+const RAD=RE+550000, INC=53*R, N=Math.sqrt(MU/RAD**3);
+const over=([la,lo],t0)=>{const u=Math.asin(Math.sin(la*R)/Math.sin(INC));return{raan:lo*R-Math.atan2(Math.cos(INC)*Math.sin(u),Math.cos(u)),u0:u-N*t0}};
+const shift=(o,m)=>({raan:o.raan,u0:o.u0+m/RAD});
+const state=(o,t)=>{const u=o.u0+N*t,so=Math.sin(o.raan),co=Math.cos(o.raan),si=Math.sin(INC),ci=Math.cos(INC),p=[co,so,0],q=[-so*ci,co*ci,si],s=Math.sin(u),c=Math.cos(u);
+ return{p:p.map((v,i)=>(v*c+q[i]*s)*RAD),v:p.map((v,i)=>(-v*s+q[i]*c)*RAD*N)}};
+const geom=(g,s)=>{const l=sub(s.p,g),d=len(l);return{d,el:90-ang(g,l),rr:dot(l,s.v)/d}};
+const dopp=rr=>-rr/C*F, fspl=d=>20*Math.log10(4*Math.PI*d*F/C), noise=-228.6+10*Math.log10(500)+10*Math.log10(1.08e6);
+const gain=(off,scan)=>36-12*(off/3)**2+13*Math.log10(Math.cos(scan*R));
+const snr=(d,g,l)=>-7-fspl(d)+g-l-noise;
+const CELLS=[{n:'Kansas-West',c:[38.9,-100.5]},{n:'Nebraska',c:[41.5,-100]}], GW=ecef([39.3,-103.7]);
+const PH={farm:{c:[38.95,-100.45],tr:0,im:'310170000000001',l:'the farm phone'},cabin:{c:[38.85,-100.6],tr:16,im:'310170000000002',l:'the cabin phone'},hiker:{c:[41.45,-100.05],tr:0,im:'310170000000004',l:"the hiker's phone"},lisbon:{c:[38.72,-9.14],tr:0,im:'310170000000005',l:'the Lisbon phone'}};
+const PRED=[over(CELLS[0].c,60),over([38.9,-102.5],420)];
+const PLAN=[];
+for(let k=0;k<20;k++){const used=[0,0];CELLS.forEach((c,ci)=>{const g=ecef(c.c),e=(o,t)=>geom(g,state(o,t)).el;let b=-1,be=-1;PRED.forEach((o,i)=>{const a=e(o,k*30);if(a>=25&&e(o,k*30+30)>=25&&a>=be){b=i;be=a}});if(b>=0)PLAN.push({s:k*30,e:k*30+30,sat:b,cell:ci,beam:used[b]++})})}
+function run(t,who,o){
+ const ph=PH[who],g=ecef(ph.c),pr=PRED.map(p=>geom(g,state(p,t))),i=pr[1].el>=pr[0].el?1:0,P=pr[i];
+ const truth=shift(PRED[i],o.err),st=state(truth,t),T=geom(g,st),on=state(shift(truth,30),t).p;
+ const beams=PLAN.filter(e=>e.sat==i&&e.s<=t&&t<e.e).map(e=>{const b=sub(ecef(CELLS[e.cell].c),on);return{...e,scan:ang(b,mul(st.p,-1)),off:ang(b,sub(g,st.p))}}).sort((a,b)=>a.off-b.off);
+ const B=beams.find(b=>b.off<=1.5&&b.scan<=60), G=B?gain(B.off,B.scan):NaN, S=B?snr(T.d,G,2+ph.tr):NaN;
+ const ta=o.ta?2*P.d/C:0, pre=o.pre?-dopp(P.rr):0, tr=(2*T.d/C-ta)*1e6, dr=dopp(T.rr)+pre, gw=geom(GW,st);
+ const ok=[P.el>=25,!!B,S>=-6,Math.abs(tr)<=CP,Math.abs(dr)<=1500,gw.el>=10,!o.voice||S>=3];
+ return{t,ph,i,P,T,st,B,G,S,ta,pre,tr,dr,gw,ok,fail:ok.indexOf(false),beams,dop:dopp(T.rr),truths:PRED.map(p=>state(shift(p,o.err),t))};
+}
+window.d2dRun=run;
+/* ---- formatting ---- */
+const f=(x,n=1)=>Number.isFinite(x)?x.toLocaleString('en-US',{minimumFractionDigits:n,maximumFractionDigits:n}).replace('-','−'):'none';
+const sg=(x,n=1)=>(x>0?'+':'')+f(x,n), km=m=>f(m/1e3,0)+' km', dist=m=>m<1000?f(m,0)+' m':f(m/1e3,1)+' km';
+const us=x=>Math.abs(x)>=1000?f(x/1000,2)+' ms':f(x,2)+' µs', hz=x=>Math.abs(x)>=1000?f(x/1000,2)+' kHz':f(x,1)+' Hz';
+const mark=(x,y,t,o='')=>`<text x="${x}" y="${y}" font-size="13" fill="currentColor" ${o}>${t}</text>`;
+const box=(x,y,w,h,c,o='')=>`<rect x="${x}" y="${y}" width="${Math.max(0,w)}" height="${h}" fill="${c}" ${o}/>`;
+const line=(a,b,c,d,s,o='')=>`<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" stroke="${s}" ${o}/>`;
+const size=(id,h)=>{const e=$(id),w=e.clientWidth||600;e.setAttribute('viewBox',`0 0 ${w} ${h}`);e.style.height=h+'px';return[e,w]};
+/* ---- main scene ---- */
+let S,playing=false,phase=0; const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const opts=()=>({err:+$('err').value,ta:$('ta').checked,pre:$('pre').checked,voice:$('msg').value=='voice'});
+const satArt=(x,y,on,name)=>`<g transform="translate(${x} ${y})" opacity="${on?1:.5}"><rect x="-34" y="-5" width="24" height="10" fill="#2f86b5"/><rect x="10" y="-5" width="24" height="10" fill="#2f86b5"/><path d="M-26-5v10M-18-5v10M18-5v10M26-5v10M-10 0h20" stroke="#bfe3f0"/><rect x="-9" y="-8" width="18" height="13" fill="#f3ead9"/><rect x="2" y="-8" width="7" height="13" fill="#c9b896"/><rect x="-12" y="6" width="24" height="4" fill="#ffd9a0"/><text y="-15" text-anchor="middle" font-size="13" fill="#fff">${name}</text></g>`;
+function scene(){
+ const e=$('scene'),W=e.clientWidth||900,k=Math.min(W/2250,.56),gy=Math.max(150,600*k+42),H=gy+74;
+ e.setAttribute('viewBox',`0 0 ${W} ${H}`);e.style.height=H+'px';
+ const px=W*.52,py=gy-20,gx=W*.24,cx=W*.075,nx=W*.86,g=ecef(PH[$('who').value].c),up=mul(g,1/len(g));
+ const pos=S.truths.map(s=>{const l=sub(s.p,g),h=dot(l,up),v=sub(s.v,mul(up,dot(s.v,up)));return{x:px+dot(l,v)/len(v)*k/1e3,y:gy-h*k/1e3,h}});
+ const q=pos[S.i],seen=S.P.el>=25,at=S.fail<0?9:S.fail==0?0:S.fail<=4?1:S.fail==5?2:3;
+ let o='';
+ for(let i=0;i<46;i++)o+=`<circle cx="${(i*197.3)%W}" cy="${(i*61.7)%(gy*.55)}" r="${i%5?.8:1.4}" fill="#fff" opacity=".55"/>`;
+ o+=`<path d="M0 ${gy-8}Q${W*.25} ${gy-26} ${W*.5} ${gy-10}T${W} ${gy-14}V${H}H0Z" fill="#a8743f"/>`+box(0,gy,W,H-gy,'#7c5a2a')+`<path d="M0 ${gy+3}H${W}" stroke="#d9a550" stroke-width="6"/>`;
+ const r=Math.min(gy*.9,W*.4);
+ for(const s of[-1,1])o+=line(px,py,px+s*r*Math.cos(25*R),py-r*Math.sin(25*R),'#ffe2bd','stroke-dasharray="3 6" opacity=".7"');
+ if(S.beams.length&&q.h>0){const w=Math.max(26,W*.045);o+=`<path d="M${q.x} ${q.y+8}L${px-w} ${gy+2}L${px+w} ${gy+2}Z" fill="#ffe08a" opacity="${S.B?.34:.12}"/><ellipse cx="${px}" cy="${gy+2}" rx="${w}" ry="6" fill="#ffe08a" opacity="${S.B?.8:.25}"/>`}
+ if(seen){const bad='#ff6a3c';o+=line(px,py-14,q.x,q.y+10,at==1?bad:'#fff','stroke-width="2.5"');if(at>1)o+=line(q.x,q.y+10,gx,gy-34,at==2?bad:'#9fe6f5','stroke-width="2.5"')+line(gx,gy-10,cx+16,gy-10,at==3?bad:'#9fe6f5','stroke-width="2.5"')}
+ pos.forEach((s,i)=>{if(s.h>0&&s.x>-40&&s.x<W+40)o+=satArt(s.x,s.y,i==S.i&&seen,'LEO-'+(i+1))});
+ o+=`<g class="dv" data-d="phone" transform="translate(${px} ${gy})"><rect x="-9" y="-36" width="18" height="34" rx="3" fill="#132a31"/><rect x="-6.500" y="-32" width="13" height="24" fill="#ffe9cf"/></g>`;
+ if(S.ph.tr)for(const d of[-30,24])o+=`<path d="M${px+d} ${gy}v-14" stroke="#4a3218" stroke-width="4"/><path d="M${px+d-16} ${gy-12}l16-36 16 36z" fill="#2c5a45"/><path d="M${px+d} ${gy-48}l16 36h-16z" fill="#1d4233"/>`;
+ o+=`<g transform="translate(${gx} ${gy})"><path d="M-9 0L0-22 9 0z" fill="#dfe6e6"/><path d="M-20-40Q-4-14 22-22Z" fill="#f7f7f2"/><path d="M-4-26L22-22Q8-17-4-22z" fill="#b9c6c8"/></g>`;
+ o+=`<g transform="translate(${cx} ${gy})"><rect x="-15" y="-46" width="30" height="46" fill="#e9dcc6"/><rect x="5" y="-46" width="10" height="46" fill="#bca988"/>${[-38,-28,-18].map(y=>`<path d="M-10 ${y}h12" stroke="#0b5566" stroke-width="4"/>`).join('')}</g>`;
+ o+=`<g transform="translate(${nx} ${gy})"><rect x="-26" y="-28" width="52" height="28" fill="#e9dcc6"/><rect x="12" y="-28" width="14" height="28" fill="#bca988"/><path d="M-19-18h25" stroke="#0b5566" stroke-width="8"/><path d="M-10-28v-14" stroke="#e9dcc6" stroke-width="2"/></g>`;
+ const lab=(x,a,b)=>`<text x="${x}" y="${gy+28}" text-anchor="middle" font-size="${W<520?13:15}" font-weight="600" fill="#fff">${a}<tspan x="${x}" dy="18" font-size="13" font-weight="400" fill="#ffe9cf">${W<520?'':b}</tspan></text>`;
+ o+=lab(px,'Phone','your ordinary handset')+lab(gx,'Gateway',W<900?'ground dish':'dish on the ground')+lab(cx+(W<520?4:0),'Core',W<900?'carrier':'the carrier')+lab(nx,'Planner',W<900?'beam plan':'schedules the beams');
+ const path=[[px,py-14],[q.x,q.y+10],[gx,gy-34],[cx+16,gy-10]],stop=Math.min(at,3);
+ if(seen){const m=still?stop:Math.min(phase*4,stop),n=Math.min(Math.floor(m),2),z=m-n,a=path[n],b=path[n+1],x=a[0]+(b[0]-a[0])*z,y=a[1]+(b[1]-a[1])*z,end=m>=stop;
+  o+=end&&at<9?`<circle cx="${x}" cy="${y}" r="12" fill="#ff6a3c"/><path d="M${x-5} ${y-5}l10 10M${x+5} ${y-5}l-10 10" stroke="#fff" stroke-width="3"/>`:`<rect x="${x-9}" y="${y-6}" width="18" height="12" rx="2" fill="${end?'#63cf9b':'#ffd04d'}" stroke="#132a31"/>`}
+ e.innerHTML=o;
+}
+const WHY=[()=>S.P.el<0?'No satellite is above the horizon. The phone has nothing to send to.':`The best satellite is only ${f(S.P.el,0)}° above the horizon. The phone waits for 25°.`,
+ ()=>'No beam is pointed at this phone right now, so the satellite cannot hear it.',
+ ()=>`Too quiet. The signal is ${f(S.S)} dB against the noise, and text needs −6 dB.`,
+ ()=>`Badly timed. The burst misses its place on the time grid by ${us(Math.abs(S.tr))}.`,
+ ()=>`Off frequency by ${hz(Math.abs(S.dr))}. The satellite tolerates 1,500 Hz.`,
+ ()=>'The satellite heard the phone but cannot see the gateway.',
+ ()=>`The radio link works, but ${f(S.S)} dB is too weak for voice, which needs 3 dB. A text would get through.`];
+function draw(){
+ const o=opts();S=run(+$('time').value,$('who').value,o);
+ $('timeV').textContent=S.t+' s';$('errV').textContent=dist(o.err);
+ $('verdict').textContent=S.fail<0?(o.voice?'Call connected':'Delivered')+`. LEO-${S.i+1} carried it, and the message was in the air for ${f((S.T.d+S.gw.d)/C*1e3,1)} ms.`:WHY[S.fail]();
+ const G=[['Satellite high enough?',f(S.P.el,0)+'°','at least 25°'],['In a beam?',S.B?f(S.B.off,2)+'° off':'no beam','within 1.5° of centre'],['Loud enough?',S.B?f(S.S)+' dB':'no signal','at least −6 dB'],['On time?',us(Math.abs(S.tr)),'within 4.69 µs'],['On frequency?',hz(Math.abs(S.dr)),'within 1,500 Hz'],['Gateway sees it?',f(S.gw.el,0)+'°','at least 10°']];
+ if(o.voice)G.push(['Enough for voice?',S.B?f(S.S)+' dB':'no signal','at least 3 dB']);
+ $('gates').innerHTML=G.map((g,i)=>`<li class="${S.fail==i?'bad':S.fail>=0&&i>S.fail?'skip':'good'}"><span class="q">${g[0]}</span><b>${g[1]}</b><small>${S.fail>=0&&i>S.fail?'not reached':g[2]}</small></li>`).join('');
+ $('nowWhat').textContent=`${S.ph.l} at ${S.t} s`;
+ scene();devs(o);
+}
+/* ---- devices ---- */
+function devs(o){
+ const see=S.P.el>=0,v=x=>see?x:'no satellite',B=S.B;
+ const nowP=PLAN.filter(e=>e.s<=S.t&&S.t<e.e), slot=Math.floor(S.t/30)*30;
+ const D=[['Phone','Chooses a satellite, then prepares the burst so it arrives on time and on frequency.',[
+  ['Its own position',f(S.ph.c[0],2)+'°, '+f(S.ph.c[1],2)+'°','From GPS.','Every distance it works out is wrong.'],
+  ['Satellite elevation',f(S.P.el,1)+'°','How high the satellite is: 0° is the horizon, 90° is straight up. Needs 25°.','It picks a satellite that hills or trees block.'],
+  ['Distance to it (slant range)',v(km(S.P.d)),'Straight-line distance, calculated from the ephemeris.','The timing advance is wrong.'],
+  ['Timing advance',v(f(S.ta*1e3,2)+' ms'),'How early to send: the round trip.','The burst lands off the time grid.'],
+  ['Frequency offset',v(sg(S.pre/1e3,2)+' kHz'),'How far off-key to send, cancelling Doppler.','The data lands in the wrong lanes.'],
+  ['Transmit power','−7 dBW (0.2 W)','Fixed, about the same as a normal phone.','Too weak to hear, with no spare power to fix it.']]],
+ ['Satellite','Points beams where the plan says, and checks each burst as it really arrives.',[
+  ['Its own position','30 m off','An onboard estimate. Beams are aimed from here.','Beams land beside their target.'],
+  ['The current beam plan',S.beams.length?S.beams.map(b=>`beam ${b.beam} to ${CELLS[b.cell].n}`).join(', '):'nothing scheduled','Uploaded earlier from the ground.','It lights the wrong place, or nothing.'],
+  ['Steering angle (scan)',B?f(B.scan,1)+'°':'no beam','How far the beam tilts from straight down. Limit 60°.','The panel loses strength as it tilts.'],
+  ['Phone off beam centre',B?f(B.off,2)+'°':'no beam','Limit 1.5°, half the beam width.','The phone sits in the dark edge of the spotlight.'],
+  ['SNR',B?f(S.S)+' dB':'no signal','Signal against noise. Text needs −6 dB.','The message drowns in hiss.'],
+  ['Timing residual',v(us(S.tr)),'How far off the grid the burst landed. Limit 4.69 µs.','Neighbouring symbols blur together.'],
+  ['Doppler residual',v(hz(S.dr)),'Frequency error left after the correction. Limit 1,500 Hz.','Lanes bleed into each other.']]],
+ ['Gateway','A big dish that catches the satellite’s signal and passes it to the carrier.',[
+  ['Satellite elevation from here',f(S.gw.el,1)+'°','Needs only 10°, since a dish has a clear view.','The link to the ground is down, even if the phone is fine.'],
+  ['Trip time from the satellite',v(f(S.gw.d/C*1e3,2)+' ms'),'The feeder link delay.','Total delay is understated.']]],
+ ['Planner (NOC)','Decides ahead of time which satellite lights which cell.',[
+  ['Every satellite’s ephemeris','2 orbits','Where each one will be for the next 10 minutes.','Beams are booked on a satellite that is elsewhere.'],
+  ['Cell centres',CELLS.length+' cells','The points on the ground to aim at.','Beams miss the customers.'],
+  ['Elevation at slot start and end',nowP.length?nowP.map(p=>{const g=ecef(CELLS[p.cell].c),e=t=>f(geom(g,state(PRED[p.sat],t)).el,0)+'°';return`${CELLS[p.cell].n}: ${e(slot)} to ${e(slot+30)}`}).join('<br>'):'none usable',`This slot is ${slot} to ${slot+30} s. Both ends need 25°.`,'The satellite sets halfway through a slot.']]],
+ ['Core network','The carrier. It never deals with radio, only with who you are and what you may do.',[
+  ['Subscriber number (IMSI)',S.ph.im,'The identity stored on the SIM.','An unknown phone is refused, except for emergencies.'],
+  ['Answer to a SIM challenge','a secret-key check','It sends a random number, and only the real SIM can answer.','Someone could pretend to be you.'],
+  ['Which satellite serves you',S.fail<0||S.fail==6?'LEO-'+(S.i+1):'unchanged','Updated when you move to another satellite (a path switch).','Replies go to the wrong satellite.'],
+  ['SNR, for voice only',B?f(S.S)+' dB':'no signal','The satellite reports it. Voice needs 3 dB.','The call would be unintelligible.'],
+  ['Message length','160 characters at most','The demo’s limit for one text.','The text is refused.']]]];
+ $('devs').innerHTML=D.map(d=>`<article class="dev"><div><h3>${d[0]}</h3><p>${d[1]}</p></div><table><thead><tr><th>Needs</th><th>Now</th><th>What it means</th><th>If it is wrong</th></tr></thead><tbody>${d[2].map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></article>`).join('');
+}
+/* ---- labs ---- */
+const T='var(--teal)',H='var(--hot)',L='var(--line)',SO='var(--soft)',MU2='var(--mute)';
+function fBurst(){
+ const[e,w]=size('fBurst',330);let o='';
+ const a=w*.4,b=w*.5;
+ o+=mark(0,16,'10 milliseconds of the phone’s radio')+box(0,26,w,44,SO)+box(a,26,b-a,44,H)+mark(b+8,53,'one burst, 1 ms')+mark(8,53,'silent');
+ o+=`<path d="M${a} 70L0 136H${w}L${b} 70Z" fill="${H}" opacity=".13"/>`+mark(0,130,'Inside the burst: 14 symbols','font-weight="600"');
+ for(let i=0;i<14;i++)o+=box(i*w/14,138,w/14-2,44,T,i==5?'':'opacity=".45"');
+ const s=5*w/14;o+=`<path d="M${s} 182L0 250H${w}L${s+w/14-2} 182Z" fill="${T}" opacity=".13"/>`+mark(0,243,'Inside one symbol: 71.4 µs','font-weight="600"');
+ const c=Math.max(16,w*CP/71.36);o+=box(0,252,c,44,H)+box(c,252,w-c,44,T)+`<text x="${c+12}" y="279" font-size="14" fill="var(--bg)">the data, 66.7 µs</text>`+mark(0,316,'cyclic prefix, 4.69 µs of padding');
+ e.innerHTML=o;
+}
+function fGrid(){
+ const x=+$('late').value,[e,w]=size('fGrid',196),TS=71.36,k=w/(TS*3.1);let o=mark(0,14,'Receiver reads during the outlined boxes')+mark(0,190,'What arrives: symbols A, B, C (orange edge = padding)');
+ for(let i=0;i<4;i++)o+=box((i*TS+CP)*k,24,(TS-CP)*k-1,40,'none',`stroke="currentColor" stroke-width="2"`);
+ for(let i=-1;i<4;i++){const s=(i*TS+x)*k;o+=box(s,96,CP*k,70,H)+box(s+CP*k,96,(TS-CP)*k-1,70,T,`opacity="${i%2?.95:.65}"`)+(i>=0?`<text x="${s+TS*k/2}" y="138" font-size="20" font-weight="700" text-anchor="middle" fill="var(--bg)">${'ABCD'[i]}</text>`:'')}
+ const bad=Math.max(0,x-CP);for(let i=0;i<4;i++){const s=(i*TS+CP)*k;o+=line(s,64,s,166,'currentColor','stroke-dasharray="3 4"');if(bad)o+=box(s,24,bad*k,40,H,'opacity=".85"')}
+ e.innerHTML=o;$('lateV').textContent=f(x,1)+' µs';
+ $('gridS').textContent=bad?`Garbled. For ${f(bad,1)} µs of every box the receiver is still hearing the previous symbol.`:`Clean. The padding soaks up the delay, so each box holds one symbol only.`;
+}
+function fTa(){
+ const d=+$('dist').value,on=$('ta2').checked,[e,w]=size('fTa',250),k=(w-8)/16.5,X=t=>4+(t+1)*k,p=d*1e3/C*1e3,top=62,bot=196,send=6+(on?-p:p),arr=send+p;
+ let o=mark(0,14,'Satellite','font-weight="600"')+mark(0,244,'Phone','font-weight="600"')+line(0,top,w,top,'currentColor','stroke-width="2"')+line(0,bot,w,bot,'currentColor','stroke-width="2"');
+ o+=box(X(6),top-30,k*1,30,'none','stroke="currentColor" stroke-width="2"')+box(X(7),top-30,k*6,30,SO)+mark(X(6)-4,24,'your box','text-anchor="middle"')+mark(X(7)+8,top-10,w<430?'others’ boxes':'other phones’ boxes');
+ o+=line(X(0),top,X(p),bot,T,'stroke-width="3"')+mark(X(0)-2,top-8,'tick')+mark(X(p),bot+18,'hears tick','text-anchor="middle"');
+ const c=on?'var(--ok)':H;o+=`<path d="M${X(send)} ${bot}L${X(arr)} ${top}h${k}L${X(send+1)} ${bot}Z" fill="${c}" opacity=".45"/>`+box(X(arr),top-30,k,30,c,'opacity=".9"')+mark(X(send+.5),bot+(Math.abs(send+.5-p)*k<90?36:18),'sends','text-anchor="middle"');
+ e.innerHTML=o;$('distV').textContent=d+' km';
+ $('taS').textContent=on?`Sent ${f(2*p,2)} ms early by the phone's own clock. It lands exactly in its box.`:`Lands ${f(2*p,2)} ms late, on top of other phones' bursts.`;
+}
+function fEph(){
+ const x=+$('err2').value,[e,w]=size('fEph',230),s=run(110,'farm',{err:x,ta:1,pre:1}),ax=w*.52,gap=x/20000*w*.3,yy=v=>58+((v-w/2)/w)**2*110,b=ax+gap,py=206;
+ let o=`<path d="M0 ${yy(0)}Q${w/2} ${2*58-yy(0)} ${w} ${yy(w)}" fill="none" stroke="${MU2}" stroke-dasharray="4 6"/>`;
+ o+=line(w*.2,py-24,ax,yy(ax),T,'stroke-width="2" stroke-dasharray="6 5"')+line(w*.2,py-24,b,yy(b),H,'stroke-width="2.5"');
+ o+=box(w*.2-8,py-26,16,28,'currentColor','rx="3"')+line(0,py+2,w,py+2,L,'stroke-width="3"');
+ const sat=(x,c,d)=>`<g transform="translate(${x} ${yy(x)})" ${d}><rect x="-26" y="-4" width="52" height="8" fill="${c}"/><rect x="-8" y="-8" width="16" height="16" fill="${c}"/></g>`;
+ o+=sat(ax,T,'opacity=".6"')+sat(b,H,'')+mark(ax-32,yy(ax)-16,'predicted',`text-anchor="end" style="fill:${T}"`)+mark(Math.min(b+30,w-50),yy(b)-14,'real',`style="fill:${H}"`);
+ e.innerHTML=o;$('err2V').textContent=dist(x);
+ const a=Math.abs(s.tr),c=Math.abs(s.dr);$('ephS').textContent=`The burst lands ${us(a)} off the grid (limit 4.69 µs) and ${hz(c)} off frequency (limit 1,500 Hz). `+(a>CP?'Rejected for bad timing.':c>1500?'Rejected for bad frequency.':'Accepted.');
+}
+function fDop(){
+ const t=+$('dt').value,on=$('pre2').checked,[e,w]=size('fDop',300),s=run(t,'farm',{err:150,ta:1,pre:on}),X=v=>w*(.12+.76*v/120),y=64,py=214;let o='';
+ for(let i=9;i>0;i--){const x=X(t)-i*w*.0125;o+=`<circle cx="${x}" cy="${y}" r="${i*w*.034}" fill="none" stroke="${T}" stroke-width="1.500" opacity="${1-i*.08}"/>`}
+ o=`<svg x="0" y="0" width="${w}" height="${py}" overflow="hidden">${o}</svg>`+line(0,py,w,py,L,'stroke-width="3"')+box(w/2-8,py-30,16,30,'currentColor','rx="3"')+`<g transform="translate(${X(t)} ${y})"><rect x="-26" y="-4" width="52" height="8" fill="${H}"/><rect x="-8" y="-8" width="16" height="16" fill="${H}"/><path d="M34 0h22m-7-6l7 6-7 6" fill="none" stroke="${H}" stroke-width="3"/></g>`;
+ const Z=h=>w/2+h/45000*w/2,h=s.dr;o+=box(0,246,w,18,SO)+box(Z(-1500),246,Z(1500)-Z(-1500),18,'var(--ok)')+`<path d="M${Z(h)} 268l-8 14h16z" fill="${H}"/>`+line(Z(h),240,Z(h),268,H,'stroke-width="3"')+mark(0,236,'−45 kHz')+mark(w,236,'+45 kHz','text-anchor="end"')+mark(w/2,236,'expected','text-anchor="middle"');
+ e.innerHTML=o;$('dtV').textContent=t+' s';
+ $('dopS').textContent=(Math.abs(s.dop)<1500?'Passing overhead, so there is almost no shift. ':s.dop>0?`Approaching: waves are squeezed, ${sg(s.dop/1e3,1)} kHz. `:`Leaving: waves are stretched, ${sg(s.dop/1e3,1)} kHz. `)+(on?`After the correction only ${hz(Math.abs(h))} is left.`:Math.abs(h)>1500?'Uncorrected, the receiver rejects it.':'');
+}
+function fBud(){
+ const tr=+$('tree').value,d=+$('d2').value,pl=fspl(d*1e3),s=snr(d*1e3,36,2+tr);
+ $('treeV').textContent=tr+' dB';$('d2V').textContent=d+' km';
+ const rows=[['Phone power',-7],['Lost to distance',-pl],['Satellite antenna',36],['Lost to air',-2],['Lost to trees',-tr]];let at=0;const Z=v=>(v+215)/225*100;
+ let h=rows.map(([n,v])=>{const a=at;at+=v;const lo=Math.min(a,at),hi=Math.max(a,at);return`<div><span>${n}</span><i><u style="left:${Z(lo)}%;width:${Z(hi)-Z(lo)}%;background:${v>0?'var(--ok)':H}"></u></i><span>${sg(v)}</span></div>`}).join('');
+ h+=`<div><span><strong>Signal received</strong></span><i><u style="left:0;width:${Z(at)}%;background:${T}"></u></i><span>${f(at)} dBW</span></div><div><span><strong>Background noise</strong></span><i><u style="left:0;width:${Z(noise)}%;background:${MU2}"></u></i><span>${f(noise)} dBW</span></div>`;
+ $('fBud').innerHTML=h;const r=10**(s/10);
+ $('budS').textContent=`SNR ${sg(s)} dB: the signal is ${r>=1?f(r,1)+' times as strong as':f(r*100,0)+'% as strong as'} the noise. `+(s>=3?'Text and voice both work.':s>=-6?'Text works, voice does not.':'Nothing gets through.');
+}
+function fBeam(){
+ const x=+$('off').value,[e,w]=size('fBeam',230),X=v=>w/2+v/32*w/2,dg=v=>Math.atan(v/550)/R,Y=v=>30+(12*(dg(v)/3)**2)*11;let o='',p='';
+ const lim=550*Math.tan(1.5*R);for(let v=-32;v<=32;v++)p+=(p?'L':'M')+X(v)+' '+Y(v);
+ o+=`<path d="${p}V200H${X(-32)}Z" fill="${T}" opacity=".18"/>`+`<path d="${p}" fill="none" stroke="${T}" stroke-width="3"/>`+box(X(-lim),200,X(lim)-X(-lim),12,'var(--ok)')+line(0,200,w,200,'currentColor');
+ for(const s of[-1,1])o+=line(X(s*lim),30,X(s*lim),200,'currentColor','stroke-dasharray="3 5"');
+ o+=line(X(x),Y(x),X(x),196,H,'stroke-width="2"')+`<circle cx="${X(x)}" cy="${Y(x)}" r="7" fill="${H}"/>`+mark(w/2,18,'full strength','text-anchor="middle"')+mark(w/2,228,'covered ground, about 29 km','text-anchor="middle"');
+ e.innerHTML=o;const l=12*(dg(x)/3)**2;$('offV').textContent=f(x,1)+' km';
+ $('beamS').textContent=dg(x)<=1.5?`In the beam. ${f(l,1)} dB weaker than the centre, which is ${f(100*10**(-l/10),0)}% of full strength.`:`Outside the beam (${f(dg(x),1)}° off centre). The satellite does not listen here.`;
+}
+$('plan').innerHTML='';
+function plan(){
+ const h=['','']; let o='';const W=$('plan').clientWidth||500,x=s=>84+(W-84)*s/600;
+ CELLS.forEach((c,i)=>{o+=mark(0,i*40+24,c.n.replace('Kansas-West','Kansas W.'));o+=box(84,i*40+4,W-84,30,SO);PLAN.filter(p=>p.cell==i).forEach(p=>o+=box(x(p.s),i*40+4,x(p.e)-x(p.s)-1,30,p.sat?H:T));for(const s of[0,1]){const q=PLAN.filter(p=>p.cell==i&&p.sat==s);if(q.length)o+=`<text x="${x(q[0].s)+8}" y="${i*40+24}" font-size="13" fill="var(--bg)">LEO-${s+1}</text>`}});
+ for(const s of[0,200,400,600])o+=mark(x(s),102,s+' s',`text-anchor="${s==600?'end':s?'middle':'start'}"`);
+ $('plan').innerHTML=`<svg viewBox="0 0 ${W} 108" height="108" role="img" aria-label="Which satellite serves each cell over ten minutes">${o}</svg><p class="note">The empty stretch is a coverage gap: LEO-1 has set and LEO-2 has not risen yet.</p>`;
+}
+/* ---- glossary ---- */
+const GL={term:['Underlined word','Like this. Click elsewhere to close it.'],
+burst:['Burst','One short radio transmission: on, send, off. About 1 ms in LTE.'],sym:['Symbol','The smallest unit of a burst, lasting about 71 µs. The receiver decodes one at a time.'],cp:['Cyclic prefix (CP)','A 4.69 µs copy of the end of a symbol, put in front of it as padding. It lets the symbol arrive slightly late without harm.'],sub:['Subcarrier','One narrow frequency lane, 15 kHz wide in LTE. A burst uses many side by side.'],
+grid:['Time grid','The receiver’s fixed schedule of equal boxes, one symbol per box.'],ta:['Timing advance (TA)','How early the phone sends so the burst lands on the grid. Equal to the round-trip time.'],eph:['Ephemeris','Numbers that predict where a satellite is and how it moves at any time. Its timetable.'],sib:['SIB19','The broadcast message that carries the ephemeris to phones in the 5G satellite standard.'],
+dop:['Doppler shift','The change in frequency caused by motion. Higher when approaching, lower when leaving.'],pre:['Pre-compensation','Sending off-frequency on purpose so that Doppler brings the signal back to the right place.'],res:['Residual','The error that remains after a correction. The demo tracks one for timing and one for frequency.'],
+db:['Decibel (dB)','A ratio on a multiplying scale. +10 dB is 10 times, +3 dB is about double, −3 dB is about half.'],dbw:['dBW and dBm','Power in decibels, compared with 1 watt or 1 milliwatt. The phone’s 0.2 W is −7 dBW, or 23 dBm.'],dbi:['dBi','How much an antenna concentrates its energy, compared with one that spreads it evenly in all directions.'],eirp:['EIRP','Effective transmit power: the transmitter’s power plus what its antenna gains by focusing.'],fspl:['Free-space path loss','Signal lost simply by spreading out over distance. About 153 dB at 550 km.'],noise:['Noise, noise temperature','The hiss every receiver has. Engineers describe how much as a temperature; the demo uses 500 K.'],snr:['SNR','Signal-to-noise ratio. How strong the signal is compared with the hiss, in dB.'],lb:['Link budget','The sum of every gain and loss from transmitter to receiver, giving the SNR.'],
+beam:['Beam','A focused cone of radio energy, like a spotlight.'],bore:['Boresight','The exact centre line of a beam.'],offx:['Off-axis angle','How far the phone is from the boresight.'],scan:['Scan angle','How far a beam is steered from the direction the antenna faces.'],pa:['Phased array','A flat antenna of many elements. Tiny timing differences between them steer the beam, with nothing moving.'],cell:['Cell','A patch of ground served by one beam.'],slot:['Slot','In the beam plan, a 30-second period. In LTE itself, a slot is half a millisecond.'],plan:['Beam plan','The uploaded schedule of which beam lights which cell, and when.'],
+el:['Elevation','The satellite’s height above the horizon as an angle. 0° is the horizon, 90° is overhead.'],sr:['Slant range','Straight-line distance from phone to satellite. 550 km overhead, about 1,120 km at 25°.'],rr:['Range rate','How fast that distance changes. It sets the Doppler shift.'],zen:['Zenith and nadir','Straight up, and straight down.'],leo:['LEO','Low Earth orbit. Here 550 km up, circling the Earth in about 95 minutes.'],inc:['Inclination and RAAN','The tilt of an orbit, and the direction that tilt faces.'],
+sl:['Service link','Radio between the phone and the satellite.'],fl:['Feeder link','Radio between the satellite and the gateway.'],gw:['Gateway','A ground station with a large dish, joining the satellite to the carrier.'],noc:['NOC','Network operations centre. In the demo it writes the beam plan.'],core:['Core network','The carrier’s central system: identity, registration, texts, calls.'],pay:['Transparent or regenerative','A transparent satellite just repeats the signal. A regenerative one decodes it on board, as in the demo.'],
+imsi:['IMSI','The unique subscriber number on a SIM.'],att:['Attach','Registering with the network: the phone says who it is and proves it.'],ps:['Path switch','Telling the core that a different satellite now serves you.'],psap:['PSAP','The emergency call centre that answers 911 or 112.'],gnss:['GNSS','Satellite positioning such as GPS.'],up:['Uplink and downlink','Up is from the phone. Down is to the phone.']};
+const gloss=q=>{const r=Object.entries(GL).filter(([k,v])=>k!='term'&&v.join(' ').toLowerCase().includes(q)).sort((a,b)=>a[1][0].localeCompare(b[1][0]));$('g').innerHTML=r.map(([,v])=>`<div><dt>${v[0]}</dt><dd>${v[1]}</dd></div>`).join('')||'<div>No match. Try a shorter word.</div>'};
+$('q').oninput=e=>gloss(e.target.value.trim().toLowerCase());gloss('');
+document.addEventListener('click',e=>{const b=e.target.closest('.t'),p=$('pop');if(!b){p.hidden=true;return}e.preventDefault();const v=GL[b.dataset.t],r=b.getBoundingClientRect();p.innerHTML=`<b>${v[0]}</b>${v[1]}`;p.hidden=false;p.style.left=Math.max(16,Math.min(r.left,document.documentElement.clientWidth-p.offsetWidth-16))+'px';p.style.top=r.bottom+scrollY+8+'px'});
+document.addEventListener('keydown',e=>{if(e.key=='Escape')$('pop').hidden=true});
+/* ---- presets, wiring ---- */
+const TR=[['Everything works',50,'farm','text',150,1,1],['Trees block a voice call',70,'cabin','voice',150,1,1],['Forget to send early',50,'farm','text',150,0,1],['Forget the frequency fix',110,'farm','text',150,1,0],['Bad ephemeris',110,'farm','text',20000,1,1],['Between satellites',240,'farm','text',150,1,1]];
+$('tries').innerHTML=TR.map((t,i)=>`<button data-i="${i}">${t[0]}</button>`).join('');
+$('tries').onclick=e=>{const t=TR[e.target.dataset.i];if(!t)return;stopPlay();$('time').value=t[1];$('who').value=t[2];$('msg').value=t[3];$('err').value=t[4];$('ta').checked=!!t[5];$('pre').checked=!!t[6];phase=0;draw()};
+const stopPlay=()=>{playing=false;$('play').textContent='Play the pass'};
+$('play').onclick=()=>{playing=!playing;$('play').textContent=playing?'Pause':'Play the pass';if(playing&&+$('time').value>=598)$('time').value=0};
+for(const i of['time','who','msg','err','ta','pre'])$(i).addEventListener('input',()=>{if(i=='time')stopPlay();draw()});
+const labs={late:fGrid,dist:fTa,ta2:fTa,err2:fEph,dt:fDop,pre2:fDop,tree:fBud,d2:fBud,off:fBeam};
+for(const[i,fn]of Object.entries(labs))$(i).addEventListener('input',fn);
+const all=()=>{draw();fBurst();fGrid();fTa();fEph();fDop();fBud();fBeam();plan()};
+let lastW=0;const ro=new ResizeObserver(()=>{if(innerWidth!=lastW){lastW=innerWidth;all()}});ro.observe(document.body);all();
+let last=0,acc=0,vis=true;const io=new IntersectionObserver(x=>vis=x[0].isIntersecting);io.observe($('scene'));
+const tick=n=>{const d=Math.min(.1,(n-last)/1e3);last=n;if(playing){acc+=d*15;if(acc>=1){const v=+$('time').value+Math.floor(acc);acc%=1;$('time').value=v;if(v>=599)stopPlay();draw()}}if(vis&&!still){phase=(phase+d/3.4)%1;scene()}requestAnimationFrame(tick)};
+requestAnimationFrame(tick);
+}
+</script>
+</body>
+</html>
