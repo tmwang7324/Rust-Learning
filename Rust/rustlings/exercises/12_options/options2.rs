@@ -2,15 +2,17 @@ fn main() {
     // You can optionally experiment here.
 }
 
+
+
 #[cfg(test)]
 mod tests {
     #[test]
     fn simple_option() {
         let target = "rustlings";
-        let optional_target = Some(target);
+        let optional_target = Some(target); // -> option
 
         // TODO: Make this an if-let statement whose value is `Some`.
-        word = optional_target {
+        if let Some(word) = optional_target {
             assert_eq!(word, target);
         }
     }
@@ -29,9 +31,12 @@ mod tests {
         // TODO: Make this a while-let statement. Remember that `Vec::pop()`
         // adds another layer of `Option`. You can do nested pattern matching
         // in if-let and while-let statements.
-        integer = optional_integers.pop() {
-            assert_eq!(integer, cursor);
-            cursor -= 1;
+        while let Some(popped) = optional_integers.pop() {
+                if let Some(integer) = popped {
+                    assert_eq!(integer, cursor);
+                    cursor -= 1;
+                }
+                
         }
 
         assert_eq!(cursor, 0);

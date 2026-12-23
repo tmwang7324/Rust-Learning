@@ -1,3 +1,5 @@
+use std::fmt::Display;
+
 // This quiz tests:
 // - Generics
 // - Traits
@@ -12,14 +14,14 @@
 // block to support alphabetical report cards in addition to numerical ones.
 
 // TODO: Adjust the struct as described above.
-struct ReportCard {
-    grade: f32,
+struct ReportCard<T: Display> {
+    grade: T,// f32,
     student_name: String,
     student_age: u8,
 }
 
 // TODO: Adjust the impl block as described above.
-impl ReportCard {
+impl<T: Display> ReportCard<T> {
     fn print(&self) -> String {
         format!(
             "{} ({}) - achieved a grade of {}",

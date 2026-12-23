@@ -1,13 +1,35 @@
+#![allow(unused)]
+#![allow(non_snake_case)]  
 mod ownership;
 mod Strings;
+mod error_handling;
+mod OOP;
+mod lifetimes;
 use crate::Strings::String_example;
-use crate::core::greet_randomly;
+use crate::error_handling::handling::*;
+use core::greet_randomly;
+use crate::OOP::{Summary, largest_ele, Point, NewsArticle, Tweet};
+use crate::lifetimes::ImportantExcerpt;
+// mod error-handling;
 
 fn main() {
 
-    greet_randomly(); 
 
+    let novel = String::from("Once upon a time.");
+    let excerpt = novel.split('.').next().unwrap();
+    let imp = ImportantExcerpt { part: excerpt };
+    let a = novel;
+    // MODULES + CRATES EXAMPLE
+    // println!("{}", greet_randomly()); 
 
+    // GENERICS + TRAITS + ERROR HANDLING EXAMPLE
+    // println!("{}", read_username_from_file("file.txt").expect("file not found"));
+    // println!("{}", largest_ele(&[1, 3, 2]));
+    // let a = NewsArticle::new(String::from("hi"), String::from("here"), String::from("me"), String::from("content"));
+    // println!("{}", a.summarize());
+    
+
+    // SCALARS + OWNERSHIP EXAMPLE
     // let n = "World";
     // println!("{}", greet(n, 5, 10));
     // // scalars();

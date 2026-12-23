@@ -31,7 +31,7 @@ pub fn String_mutations(u: &mut String) {
                // s is also moved
     assert_eq!(t, "hello world!");
     if let Some(st) = s.pop() {  // pop last char of s which should be !
-        println!("popped");
+        println!("popped {}", st);
     } else {
         println!("s is empty");
     }

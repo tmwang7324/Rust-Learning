@@ -3,6 +3,7 @@ name = "hello-world"
 version = "0.1.0"
 edition = "2024"
 
-
-[workspace]
-members = ["core"]
+[dependencies]
+core = {
+    path = "core"
+}

@@ -15,6 +15,17 @@ struct TeamScores {
     goals_conceded: u8,
 }
 
+// fn put_scores_(map: &mut HashMap::<&str, TeamScores>, team_name: &str, team_score: u8, other_team_score: u8) {
+    
+//     map.entry(team_name).or_insert(TeamScores { goals_scored: team_scored, goals_conceded: other_team_scored})
+//     // if let Some(ts) = map.get_mut(team_name) {
+//     //     ts.goals_scored  += team_score;
+//     //     ts.goals_conceded += other_team_score;
+//     // } else {
+//     //     map.insert(team_name, TeamScores { goals_scored: team_score, goals_conceded: other_team_score } );
+//     // }
+// }
+
 fn build_scores_table(results: &str) -> HashMap<&str, TeamScores> {
     // The name of the team is the key and its associated struct is the value.
     let mut scores = HashMap::<&str, TeamScores>::new();
@@ -31,6 +42,23 @@ fn build_scores_table(results: &str) -> HashMap<&str, TeamScores> {
         // Keep in mind that goals scored by team 1 will be the number of goals
         // conceded by team 2. Similarly, goals scored by team 2 will be the
         // number of goals conceded by team 1.
+        if let Some(ts) = scores.get_mut(team_1_name) {
+            ts.goals_scored  += team_1_score;
+            ts.goals_conceded += team_2_score;
+        } else {
+            scores.insert(team_1_name, TeamScores { goals_scored: team_1_score, goals_conceded: team_2_score } );
+        }
+        if let Some(ts) = scores.get_mut(team_2_name) {
+            ts.goals_scored  += team_2_score;
+            ts.goals_conceded += team_1_score;
+        } else {
+            scores.insert(team_2_name, TeamScores { goals_scored: team_2_score, goals_conceded: team_1_score } );
+        }
+        
+        
+        // put_scores_(&mut scores, team_1_name, team_1_score, team_2_score);
+        // put_scores_(&mut scores, team_2_name, team_2_score, team_1_score);
+
     }
 
     scores
