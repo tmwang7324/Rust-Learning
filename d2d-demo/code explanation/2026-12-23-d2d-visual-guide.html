@@ -18,14 +18,14 @@ h2{font-size:clamp(26px,3.4vw,36px);line-height:1.1;margin:0 auto 10px;letter-sp
 h3{font-size:21px;line-height:1.25;margin:0 0 8px}
 p{max-width:68ch;margin:0 0 12px}.band>p{margin-inline:auto;max-width:1200px}.band>p>span{display:block;max-width:70ch}
 svg{display:block;width:100%}svg text{font-family:inherit}
-#scene{background:linear-gradient(#0c3140,#2d6d78 55%,#eba873 92%)}
+#scene,#join{background:linear-gradient(#0c3140,#2d6d78 55%,#eba873 92%)}
 .ctl{display:flex;flex-wrap:wrap;gap:12px 22px;align-items:end;padding:16px 0}
 label{font-size:14px;color:var(--mute);display:block}
 label b{color:var(--ink);font-variant-numeric:tabular-nums}.dark label b{color:#fff}
 input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--hot);display:block}
 select,button{font:inherit;min-height:44px;padding:8px 14px;border:1px solid var(--mute);border-radius:6px;background:var(--bg);color:var(--ink)}
 .dark button{background:transparent;color:#fff}
-button{cursor:pointer}button:hover{border-color:var(--hot)}
+button{cursor:pointer}button:disabled{opacity:.4;cursor:default}button:hover{border-color:var(--hot)}
 .main{background:var(--hot);border-color:var(--hot);color:light-dark(#fff,#1c0d06)}
 input[type=checkbox]{width:20px;height:20px;accent-color:var(--hot);vertical-align:-4px;margin:0 8px 0 0}
 .chk{min-height:44px;display:flex;align-items:center;color:inherit}
@@ -40,6 +40,12 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--hot);vertical-ali
 .gates .q{color:var(--ink);font-weight:600;margin-bottom:6px}
 .gates .bad{background:var(--hot)}.gates .bad *{color:light-dark(#fff,#1c0d06)}
 .gates .skip{opacity:.55}.gates .good b{color:var(--ok)}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);padding:0;margin:0 auto;list-style:none}
+.steps li{background:var(--bg);padding:16px;display:flex;flex-direction:column}
+.steps li.on{background:var(--soft);box-shadow:inset 0 4px var(--hot)}
+.steps button.s{border:0;background:none;padding:0;text-align:left;font-size:19px;font-weight:700;line-height:1.25}.steps .s:hover{color:var(--hot)}
+.steps p{font-size:15px;margin:4px 0 10px}.steps small{font-size:14px;color:var(--mute);margin-top:auto}.steps small b{color:var(--teal)}
+@media(max-width:900px){.steps{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:560px){.steps{grid-template-columns:minmax(0,1fr)}}
 .lab{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:20px 44px;padding:36px 0;border-top:1px solid var(--line)}
 .lab .fig{align-self:center}.say{font-weight:600;min-height:3.1em;margin:8px 0 0}
 .is{font-size:18px}
@@ -69,7 +75,21 @@ code{font:.9em ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere}
 
 <section class="band top">
 <h1>How a phone reaches a satellite</h1>
-<p><span>One message goes from phone to satellite to ground station to the carrier. Drag time to fly the satellites over Kansas and see which check lets the message through or stops it. Any <button class="t" data-t="term">underlined word</button> opens a plain definition.</span></p>
+<p><span>First the phone has to meet the satellite. After that, every message has to pass the same checks. Any <button class="t" data-t="term">underlined word</button> opens a plain definition.</span></p>
+</section>
+<section class="band" style="padding-block:0 18px">
+<h2>First contact: from stranger to connected</h2>
+<p><span>The phone starts by listening, which needs no connection. The satellite is already broadcasting, and it is already linked to the gateway. Pick a step or play all six.</span></p>
+</section>
+<svg id="join" role="img" aria-label="The phone, satellite, gateway and core, showing which signal travels in the chosen step"></svg>
+<section class="band" style="padding-top:4px">
+<div class="ctl"><button id="jPlay" class="main">Play the six steps</button><button id="jPrev">Back</button><button id="jNext">Next step</button></div>
+<ol class="steps" id="steps"></ol>
+<p class="note" style="margin-top:12px"><span>This is how phones built for the 5G satellite standard connect. For ordinary, unmodified phones, the network has to do most of the correcting in step 3. Your Rust demo starts later: the phone is handed the ephemeris, and its first burst is already the attach request in step 6.</span></p>
+</section>
+<section class="band" style="padding-block:0 18px">
+<h2>Once connected: can this message get through?</h2>
+<p><span>One message goes from phone to satellite to ground station to the carrier. Drag time to fly the satellites over Kansas and see which check lets the message through or stops it.</span></p>
 </section>
 <svg id="scene" role="img" aria-label="Side view: a phone sends a message up to a passing satellite, which relays it down to a ground station and on to the carrier core"></svg>
 <section class="band" style="padding-top:4px">
@@ -87,7 +107,7 @@ code{font:.9em ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere}
 <div class="tries" id="tries"></div>
 <p id="verdict" aria-live="polite"></p>
 <ol class="gates" id="gates"></ol>
-<p class="note" style="margin-top:12px"><span>The formulas and limits are the ones in your Rust demo. This page assumes the phone is already registered. Side view: distances are to scale from the phone, but buildings are placed where they are easy to see.</span></p>
+<p class="note" style="margin-top:12px"><span>The formulas and limits are the ones in your Rust demo. Here the phone has already finished the six steps above. Side view: distances are to scale from the phone, but buildings are placed where they are easy to see.</span></p>
 </section>
 
 <section class="band" style="padding-top:0">
@@ -215,6 +235,47 @@ const size=(id,h)=>{const e=$(id),w=e.clientWidth||600;e.setAttribute('viewBox',
 let S,playing=false,phase=0; const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const opts=()=>({err:+$('err').value,ta:$('ta').checked,pre:$('pre').checked,voice:$('msg').value=='voice'});
 const satArt=(x,y,on,name)=>`<g transform="translate(${x} ${y})" opacity="${on?1:.5}"><rect x="-34" y="-5" width="24" height="10" fill="#2f86b5"/><rect x="10" y="-5" width="24" height="10" fill="#2f86b5"/><path d="M-26-5v10M-18-5v10M18-5v10M26-5v10M-10 0h20" stroke="#bfe3f0"/><rect x="-9" y="-8" width="18" height="13" fill="#f3ead9"/><rect x="2" y="-8" width="7" height="13" fill="#c9b896"/><rect x="-12" y="6" width="24" height="4" fill="#ffd9a0"/><text y="-15" text-anchor="middle" font-size="13" fill="#fff">${name}</text></g>`;
+const phArt=(x,y)=>`<g transform="translate(${x} ${y})"><rect x="-9" y="-36" width="18" height="34" rx="3" fill="#132a31"/><rect x="-6.500" y="-32" width="13" height="24" fill="#ffe9cf"/></g>`;
+const gwArt=(x,y)=>`<g transform="translate(${x} ${y})"><path d="M-9 0L0-22 9 0z" fill="#dfe6e6"/><path d="M-20-40Q-4-14 22-22Z" fill="#f7f7f2"/><path d="M-4-26L22-22Q8-17-4-22z" fill="#b9c6c8"/></g>`;
+const coreArt=(x,gy)=>`<g transform="translate(${x} ${gy})"><rect x="-15" y="-46" width="30" height="46" fill="#e9dcc6"/><rect x="5" y="-46" width="10" height="46" fill="#bca988"/>${[-38,-28,-18].map(v=>`<path d="M-10 ${v}h12" stroke="#0b5566" stroke-width="4"/>`).join('')}</g>`;
+/* ---- first contact ---- */
+const ST=[['Hear the beacon','The phone scans known frequencies until it finds the satellite’s <T sync>sync signal</T>. It repeats all the time, for anyone in the <T beam>beam</T>.','a clock and a frequency to work from','Sync signal, repeated for everyone'],
+['Read the broadcast','Next comes <T sysinfo>system information</T>: which network this is, the <T eph>ephemeris</T>, and when and where newcomers may knock.','the timetable and the house rules','Network name, ephemeris, knocking slot'],
+['Do the maths alone','Its GPS position and the ephemeris give the distance and the speed. So it knows how early to send (<T ta>timing advance</T>) and how far to shift its frequency (<T pre>pre-compensation</T>).','its own best estimate, not yet checked','Nothing is sent. The phone is calculating'],
+['Knock','It sends a short, anonymous signal in the shared <T kslot>knocking slot</T>. This is <T knock>random access</T>. If the knock <T coll>collides</T> or gets no answer, the phone does some <T wait>random waiting</T> and tries again.','no promises yet','A knock: someone is here'],
+['Get an answer','The satellite replies with a small timing correction, a <T tid>temporary ID</T> and a private slot. If two phones sent the same <T pat>knock pattern</T>, it then names the one it heard.','a private slot, and exact timing','Timing correction, temporary ID, private slot'],
+['Register','Only now does it say who it is. That passes through the satellite and <T gw>gateway</T> to the <T core>core</T>, which challenges the SIM and checks the answer. This is <T att>attach</T> in your code.','a connection, so it can send messages','Who I am, checked by the core, then welcome']];
+let js=0,jp=0,jPlay=false;
+$('steps').innerHTML=ST.map((x,i)=>`<li data-i="${i}"><button class="s" data-i="${i}">${i+1}. ${x[0]}</button><p>${x[1].replace(/<T (\w+)>(.*?)<\/T>([.,:;)]*)/g,'<span style="white-space:nowrap"><button class="t" data-t="$1">$2</button>$3</span>')}</p><small>The phone now has: <b>${x[2]}</b></small></li>`).join('');
+function join(){
+ const e=$('join'),W=e.clientWidth||900,H=Math.max(270,Math.min(400,W*.36)),gy=H-52,px=W*.7,gx=W*.3,cx=W*.09,sx=W*.52,sy=92,small=W<520;
+ e.setAttribute('viewBox',`0 0 ${W} ${H}`);e.style.height=H+'px';
+ const A=[px,gy-40],B=[sx,sy+12],G=[gx,gy-34],K=[cx+16,gy-10],hot='#ffd04d',p=still?.5:jp;let o='';
+ for(let i=0;i<40;i++)o+=`<circle cx="${(i*173.3)%W}" cy="${50+(i*47.7)%(gy*.45)}" r="${i%5?.8:1.4}" fill="#fff" opacity=".5"/>`;
+ o+=`<path d="M0 ${gy-8}Q${W*.3} ${gy-24} ${W*.55} ${gy-9}T${W} ${gy-14}V${H}H0Z" fill="#a8743f"/>`+box(0,gy,W,H-gy,'#7c5a2a')+`<path d="M0 ${gy+3}H${W}" stroke="#d9a550" stroke-width="6"/>`;
+ const w=Math.max(34,W*.07);o+=`<path d="M${sx} ${sy+8}L${px-w} ${gy+2}L${px+w} ${gy+2}Z" fill="#ffe08a" opacity=".16"/>`;
+ o+=line(...B,...G,'#9fe6f5',`stroke-width="2" opacity="${js==5?1:.45}"`)+line(G[0],gy-10,...K,'#9fe6f5',`stroke-width="2" opacity="${js==5?1:.45}"`);
+ const at=(P,m)=>{const n=Math.min(Math.floor(m),P.length-2),z=m-n;return[P[n][0]+(P[n+1][0]-P[n][0])*z,P[n][1]+(P[n+1][1]-P[n][1])*z]};
+ const pk=(P,m,c=hot)=>{const[x,y]=at(P,m);return`<rect x="${x-10}" y="${y-7}" width="20" height="14" rx="2" fill="${c}" stroke="#132a31"/>`};
+ const D=Math.hypot(A[0]-B[0],A[1]-B[1]),an=Math.atan2(A[1]-B[1],A[0]-B[0]);
+ const arcs=(P,a,c)=>[0,1,2,3].map(i=>{const q=((i+p*2)%4)/4,d=14+q*(D-14),u=.17;return`<path d="M${P[0]+d*Math.cos(a-u)} ${P[1]+d*Math.sin(a-u)}A${d} ${d} 0 0 1 ${P[0]+d*Math.cos(a+u)} ${P[1]+d*Math.sin(a+u)}" fill="none" stroke="${c}" stroke-width="3" opacity="${1-q*.55}"/>`}).join('');
+ if(js==0)o+=arcs(B,an,'#fff');
+ if(js==1)o+=line(...B,...A,'#fff','stroke-width="1.5" opacity=".6"')+pk([B,A],p);
+ if(js==2)o+=line(...A,...B,hot,'stroke-width="2.5" stroke-dasharray="5 7"')+(small?'':`<text x="${px+24}" y="${gy-48}" font-size="14" font-weight="600" fill="#fff">How far is it? How fast is it moving?</text>`);
+ if(js==3)o+=arcs(A,an+Math.PI,hot);
+ if(js==4)o+=line(...B,...A,'#fff','stroke-width="2.5"')+pk([B,A],p,'#63cf9b');
+ if(js==5){const P=[A,B,[G[0],gy-22],K],m=still?1.5:p<.5?p*6:(1-p)*6;o+=line(...A,...B,'#fff','stroke-width="2.5"')+pk(P,Math.min(m,2.999),p<.5||still?hot:'#63cf9b')}
+ o+=satArt(sx,sy,1,'').replace('opacity="1"','')+phArt(px,gy)+gwArt(gx,gy)+coreArt(cx,gy);
+ const lab=(x,y,t)=>`<text x="${x}" y="${y}" text-anchor="middle" font-size="14" font-weight="600" fill="#fff">${t}</text>`;
+ o+=lab(px,gy+28,'Phone')+lab(gx,gy+28,'Gateway')+lab(cx+4,gy+28,'Core')+(small?'':`<text x="${sx-46}" y="${sy+4}" text-anchor="end" font-size="14" font-weight="600" fill="#fff">Satellite</text>`)+`<text x="${W/2}" y="34" text-anchor="middle" font-size="${small?15:20}" font-weight="700" fill="#fff">${ST[js][3]}</text>`;
+ e.innerHTML=o;
+}
+const step=i=>{js=(i+6)%6;jp=0;document.querySelectorAll('#steps li').forEach((l,k)=>{l.classList.toggle('on',k==js);l.firstChild.setAttribute('aria-pressed',k==js)});$('jPrev').disabled=js==0;$('jNext').disabled=js==5;join()};
+const jStop=()=>{jPlay=false;$('jPlay').textContent='Play the six steps'};
+$('steps').onclick=e=>{const b=e.target.closest('.s');if(b){jStop();step(+b.dataset.i)}};
+$('jPrev').onclick=()=>{jStop();step(js-1)};$('jNext').onclick=()=>{jStop();step(js+1)};
+$('jPlay').onclick=()=>{if(jPlay)return jStop();jPlay=true;$('jPlay').textContent='Pause';step(0)};
+let jRound=0;const jTick=d=>{if(jp+d/(js==5?4:2.4)>=1){jp=0;if(jPlay&&++jRound>=(js==5?1:2)){jRound=0;if(js==5)jStop();else step(js+1)}}else jp+=d/(js==5?4:2.4)};
 function scene(){
  const e=$('scene'),W=e.clientWidth||900,k=Math.min(W/2250,.56),gy=Math.max(150,600*k+42),H=gy+74;
  e.setAttribute('viewBox',`0 0 ${W} ${H}`);e.style.height=H+'px';
@@ -229,10 +290,9 @@ function scene(){
  if(S.beams.length&&q.h>0){const w=Math.max(26,W*.045);o+=`<path d="M${q.x} ${q.y+8}L${px-w} ${gy+2}L${px+w} ${gy+2}Z" fill="#ffe08a" opacity="${S.B?.34:.12}"/><ellipse cx="${px}" cy="${gy+2}" rx="${w}" ry="6" fill="#ffe08a" opacity="${S.B?.8:.25}"/>`}
  if(seen){const bad='#ff6a3c';o+=line(px,py-14,q.x,q.y+10,at==1?bad:'#fff','stroke-width="2.5"');if(at>1)o+=line(q.x,q.y+10,gx,gy-34,at==2?bad:'#9fe6f5','stroke-width="2.5"')+line(gx,gy-10,cx+16,gy-10,at==3?bad:'#9fe6f5','stroke-width="2.5"')}
  pos.forEach((s,i)=>{if(s.h>0&&s.x>-40&&s.x<W+40)o+=satArt(s.x,s.y,i==S.i&&seen,'LEO-'+(i+1))});
- o+=`<g class="dv" data-d="phone" transform="translate(${px} ${gy})"><rect x="-9" y="-36" width="18" height="34" rx="3" fill="#132a31"/><rect x="-6.500" y="-32" width="13" height="24" fill="#ffe9cf"/></g>`;
+ o+=`${phArt(px,gy)}`;
  if(S.ph.tr)for(const d of[-30,24])o+=`<path d="M${px+d} ${gy}v-14" stroke="#4a3218" stroke-width="4"/><path d="M${px+d-16} ${gy-12}l16-36 16 36z" fill="#2c5a45"/><path d="M${px+d} ${gy-48}l16 36h-16z" fill="#1d4233"/>`;
- o+=`<g transform="translate(${gx} ${gy})"><path d="M-9 0L0-22 9 0z" fill="#dfe6e6"/><path d="M-20-40Q-4-14 22-22Z" fill="#f7f7f2"/><path d="M-4-26L22-22Q8-17-4-22z" fill="#b9c6c8"/></g>`;
- o+=`<g transform="translate(${cx} ${gy})"><rect x="-15" y="-46" width="30" height="46" fill="#e9dcc6"/><rect x="5" y="-46" width="10" height="46" fill="#bca988"/>${[-38,-28,-18].map(y=>`<path d="M-10 ${y}h12" stroke="#0b5566" stroke-width="4"/>`).join('')}</g>`;
+ o+=gwArt(gx,gy)+coreArt(cx,gy);
  o+=`<g transform="translate(${nx} ${gy})"><rect x="-26" y="-28" width="52" height="28" fill="#e9dcc6"/><rect x="12" y="-28" width="14" height="28" fill="#bca988"/><path d="M-19-18h25" stroke="#0b5566" stroke-width="8"/><path d="M-10-28v-14" stroke="#e9dcc6" stroke-width="2"/></g>`;
  const lab=(x,a,b)=>`<text x="${x}" y="${gy+28}" text-anchor="middle" font-size="${W<520?13:15}" font-weight="600" fill="#fff">${a}<tspan x="${x}" dy="18" font-size="13" font-weight="400" fill="#ffe9cf">${W<520?'':b}</tspan></text>`;
  o+=lab(px,'Phone','your ordinary handset')+lab(gx,'Gateway',W<900?'ground dish':'dish on the ground')+lab(cx+(W<520?4:0),'Core',W<900?'carrier':'the carrier')+lab(nx,'Planner',W<900?'beam plan':'schedules the beams');
@@ -373,6 +433,8 @@ db:['Decibel (dB)','A ratio on a multiplying scale. +10 dB is 10 times, +3 dB is
 beam:['Beam','A focused cone of radio energy, like a spotlight.'],bore:['Boresight','The exact centre line of a beam.'],offx:['Off-axis angle','How far the phone is from the boresight.'],scan:['Scan angle','How far a beam is steered from the direction the antenna faces.'],pa:['Phased array','A flat antenna of many elements. Tiny timing differences between them steer the beam, with nothing moving.'],cell:['Cell','A patch of ground served by one beam.'],slot:['Slot','In the beam plan, a 30-second period. In LTE itself, a slot is half a millisecond.'],plan:['Beam plan','The uploaded schedule of which beam lights which cell, and when.'],
 el:['Elevation','The satellite’s height above the horizon as an angle. 0° is the horizon, 90° is overhead.'],sr:['Slant range','Straight-line distance from phone to satellite. 550 km overhead, about 1,120 km at 25°.'],rr:['Range rate','How fast that distance changes. It sets the Doppler shift.'],zen:['Zenith and nadir','Straight up, and straight down.'],leo:['LEO','Low Earth orbit. Here 550 km up, circling the Earth in about 95 minutes.'],inc:['Inclination and RAAN','The tilt of an orbit, and the direction that tilt faces.'],
 sl:['Service link','Radio between the phone and the satellite.'],fl:['Feeder link','Radio between the satellite and the gateway.'],gw:['Gateway','A ground station with a large dish, joining the satellite to the carrier.'],noc:['NOC','Network operations centre. In the demo it writes the beam plan.'],core:['Core network','The carrier’s central system: identity, registration, texts, calls.'],pay:['Transparent or regenerative','A transparent satellite just repeats the signal. A regenerative one decodes it on board, as in the demo.'],
+knock:['Knock (random access)','A phone’s first signal to a satellite: short and anonymous, meaning only “someone is here”.'],kslot:['Knocking slot','A time and frequency the broadcast sets aside for newcomers. Everyone shares it, and it has extra slack for imperfect timing. Engineers call it the random access channel, or PRACH.'],pat:['Knock pattern (preamble)','One of 64 signal shapes a phone picks at random for its knock. The satellite can usually tell different patterns apart, even at the same moment.'],coll:['Collision (contention)','Two phones knocking at once with the same pattern. Both may think the reply is theirs, so the satellite has to name one and the other starts again.'],wait:['Random waiting (backoff)','After a failed knock, waiting a random time before trying again, so phones don’t all retry together.'],bar:['Access barring','A broadcast telling some phones not to knock for now, used when it is crowded. Emergency calls can be exempted.'],
+sync:['Sync signal','A pattern the satellite repeats constantly. It gives a listening phone a clock and a frequency to work from.'],sysinfo:['System information','Public details broadcast to every phone: the network’s name, the ephemeris, and when and where to knock.'],tid:['Temporary ID','A short number the satellite gives a phone after its knock, so it can address that phone before knowing who it is.'],priv:['Private slot (uplink grant)','A turn to send, promised by the network to one phone it knows about.'],
 imsi:['IMSI','The unique subscriber number on a SIM.'],att:['Attach','Registering with the network: the phone says who it is and proves it.'],ps:['Path switch','Telling the core that a different satellite now serves you.'],psap:['PSAP','The emergency call centre that answers 911 or 112.'],gnss:['GNSS','Satellite positioning such as GPS.'],up:['Uplink and downlink','Up is from the phone. Down is to the phone.']};
 const gloss=q=>{const r=Object.entries(GL).filter(([k,v])=>k!='term'&&v.join(' ').toLowerCase().includes(q)).sort((a,b)=>a[1][0].localeCompare(b[1][0]));$('g').innerHTML=r.map(([,v])=>`<div><dt>${v[0]}</dt><dd>${v[1]}</dd></div>`).join('')||'<div>No match. Try a shorter word.</div>'};
 $('q').oninput=e=>gloss(e.target.value.trim().toLowerCase());gloss('');
@@ -387,10 +449,10 @@ $('play').onclick=()=>{playing=!playing;$('play').textContent=playing?'Pause':'P
 for(const i of['time','who','msg','err','ta','pre'])$(i).addEventListener('input',()=>{if(i=='time')stopPlay();draw()});
 const labs={late:fGrid,dist:fTa,ta2:fTa,err2:fEph,dt:fDop,pre2:fDop,tree:fBud,d2:fBud,off:fBeam};
 for(const[i,fn]of Object.entries(labs))$(i).addEventListener('input',fn);
-const all=()=>{draw();fBurst();fGrid();fTa();fEph();fDop();fBud();fBeam();plan()};
+const all=()=>{step(js);draw();fBurst();fGrid();fTa();fEph();fDop();fBud();fBeam();plan()};
 let lastW=0;const ro=new ResizeObserver(()=>{if(innerWidth!=lastW){lastW=innerWidth;all()}});ro.observe(document.body);all();
-let last=0,acc=0,vis=true;const io=new IntersectionObserver(x=>vis=x[0].isIntersecting);io.observe($('scene'));
-const tick=n=>{const d=Math.min(.1,(n-last)/1e3);last=n;if(playing){acc+=d*15;if(acc>=1){const v=+$('time').value+Math.floor(acc);acc%=1;$('time').value=v;if(v>=599)stopPlay();draw()}}if(vis&&!still){phase=(phase+d/3.4)%1;scene()}requestAnimationFrame(tick)};
+let last=0,acc=0,vis=true;const io=new IntersectionObserver(x=>vis=x[0].isIntersecting);io.observe($('scene'));let jVis=true;const io2=new IntersectionObserver(x=>jVis=x[0].isIntersecting);io2.observe($('join'));
+const tick=n=>{const d=Math.min(.1,(n-last)/1e3);last=n;if(playing){acc+=d*15;if(acc>=1){const v=+$('time').value+Math.floor(acc);acc%=1;$('time').value=v;if(v>=599)stopPlay();draw()}}if((jVis||jPlay)&&(!still||jPlay)){jTick(d);join()}if(vis&&!still){phase=(phase+d/3.4)%1;scene()}requestAnimationFrame(tick)};
 requestAnimationFrame(tick);
 }
 </script>
