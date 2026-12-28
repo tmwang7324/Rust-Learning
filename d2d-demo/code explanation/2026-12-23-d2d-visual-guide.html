@@ -62,6 +62,9 @@ td:nth-child(3){width:32%}
 #g{columns:3 300px;column-gap:40px;margin-top:20px}
 #g div{break-inside:avoid;padding:0 0 16px}#g dt{font-weight:700}#g dd{margin:0;font-size:15px}
 #q{font:inherit;width:min(100%,420px);height:46px;padding:0 14px;border:1px solid var(--mute);border-radius:6px;background:var(--bg);color:var(--ink)}
+.src{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 48px;padding:0;margin:10px auto 28px;list-style:none}
+.src li{border-top:1px solid var(--line);padding:12px 0}.src a{color:var(--teal);font-weight:600;overflow-wrap:anywhere}.src span{display:block;font-size:15px}
+@media(max-width:760px){.src{grid-template-columns:minmax(0,1fr)}}
 .note{font-size:14px;color:var(--mute)}
 code{font:.9em ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere}
 .bars{display:grid;gap:7px}.bars div{display:grid;grid-template-columns:minmax(0,11em) 1fr 6.2em;gap:10px;align-items:center;font-size:14px}
@@ -75,7 +78,7 @@ code{font:.9em ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere}
 
 <section class="band top">
 <h1>How a phone reaches a satellite</h1>
-<p><span>First the phone has to meet the satellite. After that, every message has to pass the same checks. Any <button class="t" data-t="term">underlined word</button> opens a plain definition.</span></p>
+<p><span>First the phone has to meet the satellite. After that, every message has to pass the same checks. Any <button class="t" data-t="term">underlined word</button> opens a plain definition, and the <a href="#sources" style="color:inherit">sources</a> are at the end.</span></p>
 </section>
 <section class="band" style="padding-block:0 18px">
 <h2>First contact: from stranger to connected</h2>
@@ -189,6 +192,51 @@ code{font:.9em ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere}
 <p><label for="q">Find a word</label><input id="q" type="search" placeholder="Try SNR or gateway" autocomplete="off"></p>
 <dl id="g"></dl>
 <p class="note" style="margin-top:20px"><span>Simplifications kept from the demo: the Earth is a sphere that does not rotate, orbits are circles, and only the uplink is modelled. The limits of 25°, 10°, −6 dB, 3 dB and 1,500 Hz are illustrative choices. The 4.69 µs cyclic prefix is the real LTE value.</span></p>
+</section>
+<section class="band" id="sources" style="padding-top:0">
+<h2>Sources</h2>
+<p><span>The live numbers come from your Rust demo, not from these pages. The six connection steps were first written from general knowledge, and these sources were found afterwards to check them.</span></p>
+<p><span><strong>How far they were checked:</strong> the pages could not be opened while this guide was written. The first three groups were checked against web-search excerpts only, so open a page before relying on a detail.</span></p>
+<h3>First contact</h3>
+<ul class="src">
+<li><a href="https://www.mathworks.com/videos/5g-explained-initial-acquisition-procedures-in-5g-nr-1577445354545.html" rel="noopener">5G Explained: Initial Acquisition Procedures in 5G NR (MathWorks)</a><span>Steps 1 and 2: sync signal first, then system information, then random access.</span></li>
+<li><a href="https://arxiv.org/pdf/2509.20692" rel="noopener">An SDR-Based Test Platform for 5G NTN Prototyping and Validation</a><span>Steps 2 and 3: the phone reads SIB19, works out its timing advance, then starts random access.</span></li>
+<li><a href="https://arxiv.org/abs/2601.04882" rel="noopener">5G NR Non-Terrestrial Networks: From Early Results to the Road Ahead</a><span>Overview of the 5G satellite standard. Phones are assumed to have GPS-type positioning.</span></li>
+<li><a href="https://arxiv.org/pdf/1601.05098" rel="noopener">M2M Massive Access in LTE: RACH Performance Evaluation</a><span>Steps 4 and 5: 64 patterns, about 54 for newcomers, collisions, and random waiting.</span></li>
+<li><a href="https://arxiv.org/pdf/1410.6628" rel="noopener">Efficient LTE Access with Collision Resolution for Massive M2M</a><span>Steps 4 and 5: the same subject. Search returned these two together.</span></li>
+<li><a href="https://itecspec.com/spec/3gpp-22-261-6-22-unified-access-control" rel="noopener">3GPP TS 22.261, section 6.22: Unified access control</a><span>Access barring: the network broadcasts who should hold off.</span></li>
+</ul>
+<h3>Radio and satellites</h3>
+<ul class="src">
+<li><a href="https://docs.nvidia.com/aerial/lls/foundations/timing" rel="noopener">5G NR timing (NVIDIA Aerial documentation)</a><span>Symbols, the 1 ms subframe of 14 symbols, and the 4.69 µs cyclic prefix.</span></li>
+<li><a href="https://platform.commit.tu-berlin.de/en/book/telecom/chapter/ch24/section/s01" rel="noopener">LTE Physical Layer (TU Berlin)</a><span>The same timing for LTE. The first prefix in each slot is slightly longer, 5.2 µs.</span></li>
+<li><a href="https://www.rohde-schwarz.com/ca/_258609.html" rel="noopener">Direct-to-cell technology (Rohde &amp; Schwarz)</a><span>Ordinary phones: the network side corrects Doppler for them.</span></li>
+<li><a href="https://arxiv.org/abs/2611.11065" rel="noopener">Analysis of the Effect of Doppler on Direct-to-Cell</a><span>Ordinary phones: Doppler is corrected for one point per beam, leaving an error elsewhere.</span></li>
+<li><a href="https://microwavejournal.com/articles/2646-the-influence-of-phased-array-antenna-systems-on-leo-satellite-constellations" rel="noopener">The Influence of Phased-Array Antenna Systems on LEO Satellite Constellations (Microwave Journal, 1999)</a><span>Beams lose strength as they tilt: 3.9 dB at 60°, the formula the demo uses.</span></li>
+<li><a href="https://arxiv.org/abs/2611.15390" rel="noopener">Domino-Tiled Phased Arrays for Dual-Band LEO Satellite Communications</a><span>A second source for why a tilted panel loses strength.</span></li>
+<li><a href="https://en.wikipedia.org/wiki/Link_budget" rel="noopener">Link budget (Wikipedia)</a><span>Adding up gains and losses, and loss over distance.</span></li>
+<li><a href="https://www.waves.utoronto.ca/prof/svhum/ece422/notes/22-linkbudget.pdf" rel="noopener">Link budget lecture notes (University of Toronto)</a><span>The same sums for a satellite link.</span></li>
+</ul>
+<h3>Emergency calls without a known SIM</h3>
+<ul class="src">
+<li><a href="https://www.3gpp.org/FTP/tsg_sa/TSG_SA/TSGS_20/Docs/PDF/SP-030239.pdf" rel="noopener">3GPP SP-030239</a><span>Phones must support them. Each country decides whether networks accept them.</span></li>
+<li><a href="https://docdb.cept.org/download/3552" rel="noopener">ECC Report 324 (CEPT)</a><span>How European countries handle them.</span></li>
+</ul>
+<h3>From the Rust demo’s research, not checked again</h3>
+<ul class="src">
+<li><a href="https://www.eurecom.fr/publication/7315/download/comsys-publi-7315.pdf" rel="noopener">OpenAirInterface 5G satellite project (Eurecom)</a><span>Cited for the phone’s timing calculation. A search confirmed the paper and its subject, not that detail.</span></li>
+<li><a href="https://arxiv.org/pdf/2108.07757" rel="noopener">Doppler estimation in 5G satellite networks</a><span>Doppler correction.</span></li>
+<li><a href="https://3gpp.org/ftp/TSG_RAN/WG1_RL1/TSGR1_104b-e/Inbox/drafts/8.15.1/First%20round/R1-2103907-Summary-2-%208.15.1%20Scenarios%20applicable%20to%20NB-IoTeMTC_V200.docx" rel="noopener">3GPP RAN1 satellite link-budget assumptions (R1-2103907)</a><span>Phone power and receiver noise.</span></li>
+<li><a href="https://i.mediatek.com/hubfs/MediaTek%20Assets/Pdfs/WCM_INDUSTRY_PERSPECTIVES-Rev3.pdf" rel="noopener">MediaTek industry perspectives</a><span>Putting the base station on the satellite.</span></li>
+<li><a href="https://patents.google.com/patent/US12119922" rel="noopener">Patent US12119922</a><span>Correcting Doppler at the beam centre.</span></li>
+<li><a href="https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/11856631" rel="noopener">Patent US11856631</a><span>Quotes TS 38.300 on satellites that only repeat the signal.</span></li>
+<li><a href="https://3gpp.org/ftp/TSG_RAN/WG2_RL2/TSGR2_113bis-e/Inbox/Drafts/%5BOffline-103%5D%5BNTN%5D%20RACH%20aspects%20(OPPO)/R2-2104362_%5BOffline-103%5D%5BNTN%5D%20RACH%20aspects_summary.doc" rel="noopener">3GPP RAN2 random access summary (R2-2104362)</a><span>Timing advance shared by a whole cell.</span></li>
+<li><a href="https://3gpp.org/ftp/Meetings_3GPP_SYNC/RAN1/Inbox/drafts/9.11(NR_NTN%2C%20IoT_NTN)/common%20TA%20in%20a%20regenerative%20payload/R1-2409256.docx" rel="noopener">3GPP RAN1 on regenerative satellites (R1-2409256)</a><span>Timing when the satellite decodes the signal itself.</span></li>
+<li><a href="https://www.gsma.com/newsroom/wp-content/uploads/NG.119-V5.0.pdf" rel="noopener">GSMA NG.119</a><span>Emergency calls.</span></li>
+<li><a href="https://docs.rs/crate/sgp4/latest" rel="noopener">Rust sgp4 crate</a><span>Realistic orbits. Suggested as an extension, not used.</span></li>
+</ul>
+<h3>No source</h3>
+<p><span>The limits of 25°, 10°, −6 dB, 3 dB and 1,500 Hz, the 500 K receiver noise and the 30-second beam slots are choices made for the demo. The satellites, gateway and phones are invented. The everyday comparisons, such as the walkie-talkie and the timetable, are only there to help.</span></p>
 </section>
 <div id="pop" hidden role="status"></div>
 
@@ -433,7 +481,7 @@ db:['Decibel (dB)','A ratio on a multiplying scale. +10 dB is 10 times, +3 dB is
 beam:['Beam','A focused cone of radio energy, like a spotlight.'],bore:['Boresight','The exact centre line of a beam.'],offx:['Off-axis angle','How far the phone is from the boresight.'],scan:['Scan angle','How far a beam is steered from the direction the antenna faces.'],pa:['Phased array','A flat antenna of many elements. Tiny timing differences between them steer the beam, with nothing moving.'],cell:['Cell','A patch of ground served by one beam.'],slot:['Slot','In the beam plan, a 30-second period. In LTE itself, a slot is half a millisecond.'],plan:['Beam plan','The uploaded schedule of which beam lights which cell, and when.'],
 el:['Elevation','The satellite’s height above the horizon as an angle. 0° is the horizon, 90° is overhead.'],sr:['Slant range','Straight-line distance from phone to satellite. 550 km overhead, about 1,120 km at 25°.'],rr:['Range rate','How fast that distance changes. It sets the Doppler shift.'],zen:['Zenith and nadir','Straight up, and straight down.'],leo:['LEO','Low Earth orbit. Here 550 km up, circling the Earth in about 95 minutes.'],inc:['Inclination and RAAN','The tilt of an orbit, and the direction that tilt faces.'],
 sl:['Service link','Radio between the phone and the satellite.'],fl:['Feeder link','Radio between the satellite and the gateway.'],gw:['Gateway','A ground station with a large dish, joining the satellite to the carrier.'],noc:['NOC','Network operations centre. In the demo it writes the beam plan.'],core:['Core network','The carrier’s central system: identity, registration, texts, calls.'],pay:['Transparent or regenerative','A transparent satellite just repeats the signal. A regenerative one decodes it on board, as in the demo.'],
-knock:['Knock (random access)','A phone’s first signal to a satellite: short and anonymous, meaning only “someone is here”.'],kslot:['Knocking slot','A time and frequency the broadcast sets aside for newcomers. Everyone shares it, and it has extra slack for imperfect timing. Engineers call it the random access channel, or PRACH.'],pat:['Knock pattern (preamble)','One of 64 signal shapes a phone picks at random for its knock. The satellite can usually tell different patterns apart, even at the same moment.'],coll:['Collision (contention)','Two phones knocking at once with the same pattern. Both may think the reply is theirs, so the satellite has to name one and the other starts again.'],wait:['Random waiting (backoff)','After a failed knock, waiting a random time before trying again, so phones don’t all retry together.'],bar:['Access barring','A broadcast telling some phones not to knock for now, used when it is crowded. Emergency calls can be exempted.'],
+knock:['Knock (random access)','A phone’s first signal to a satellite: short and anonymous, meaning only “someone is here”.'],kslot:['Knocking slot','A time and frequency the broadcast sets aside for newcomers. Everyone shares it, and it has extra slack for imperfect timing. Engineers call it the random access channel, or PRACH.'],pat:['Knock pattern (preamble)','A signal shape the phone picks at random for its knock. A cell has 64, some of them reserved, so newcomers often choose from about 54. The satellite can usually tell different patterns apart, even at the same moment.'],coll:['Collision (contention)','Two phones knocking at once with the same pattern. Both may think the reply is theirs, so the satellite has to name one and the other starts again.'],wait:['Random waiting (backoff)','After a failed knock, waiting a random time before trying again, so phones don’t all retry together.'],bar:['Access barring','A broadcast telling some phones not to knock for now, used when it is crowded. Emergency calls can be exempted.'],
 sync:['Sync signal','A pattern the satellite repeats constantly. It gives a listening phone a clock and a frequency to work from.'],sysinfo:['System information','Public details broadcast to every phone: the network’s name, the ephemeris, and when and where to knock.'],tid:['Temporary ID','A short number the satellite gives a phone after its knock, so it can address that phone before knowing who it is.'],priv:['Private slot (uplink grant)','A turn to send, promised by the network to one phone it knows about.'],
 imsi:['IMSI','The unique subscriber number on a SIM.'],att:['Attach','Registering with the network: the phone says who it is and proves it.'],ps:['Path switch','Telling the core that a different satellite now serves you.'],psap:['PSAP','The emergency call centre that answers 911 or 112.'],gnss:['GNSS','Satellite positioning such as GPS.'],up:['Uplink and downlink','Up is from the phone. Down is to the phone.']};
 const gloss=q=>{const r=Object.entries(GL).filter(([k,v])=>k!='term'&&v.join(' ').toLowerCase().includes(q)).sort((a,b)=>a[1][0].localeCompare(b[1][0]));$('g').innerHTML=r.map(([,v])=>`<div><dt>${v[0]}</dt><dd>${v[1]}</dd></div>`).join('')||'<div>No match. Try a shorter word.</div>'};
