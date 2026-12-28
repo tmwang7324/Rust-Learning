@@ -1,6 +1,6 @@
 # Spike: can Kani finish the tle-parser proofs?
 
-Status: done (2026-12-27). Throwaway crate: scratchpad `kani-spike/` (not kept). Kani 0.69.0, CBMC 6.11.0, Linux cloud container.
+Status: done (2026-12-27). Throwaway crate: `kani-spike/` next to this file (experimental, not production code). Kani 0.69.0, CBMC 6.11.0, Linux cloud container.
 
 | Harness | Input | Result |
 |---|---|---|
@@ -9,6 +9,16 @@ Status: done (2026-12-27). Throwaway crate: scratchpad `kani-spike/` (not kept).
 | column map (`slice` reads exact columns) | two 69-byte ASCII lines | proved, 2 min 18 s |
 | whole `parse`, f64 stubbed | two lines, length 0–70 | timeout at 9 min |
 | whole `parse`, f64 + checksum + Alpha-5 stubbed | two 69-byte lines | timeout at 5 min |
+
+## Run it locally
+```sh
+cargo install --locked kani-verifier && cargo kani setup   # once
+cd Rust/tle-parser/.scratch/tle-parser/kani-spike
+cargo kani --harness checksum_is_a_digit                    # ~40 s
+cargo kani --harness alpha5_never_panics_and_is_bounded     # ~1 s
+cargo kani --harness slice_reads_exact_columns              # ~2-3 min
+cargo kani -Z stubbing --harness parse_69_compositional     # times out (>5 min)
+```
 
 ## Lessons
 - Harnesses must not call std `str::from_utf8` / `is_ascii` on symbolic bytes (word-at-a-time code; timed out at 9–10 min). Assume `b < 128` per byte and use `from_utf8_unchecked`.
