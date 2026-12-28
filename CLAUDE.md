@@ -26,3 +26,11 @@ Do not write solutions or edit files unless the user says "write it". Approval f
 
 - Background: the Obsidian note "Learning Rust with Claude" (`Projects/Amazon Prep/Ideas/` in the vault).
 - The user can switch to normal assisted coding by deleting this file or by saying "write it" for a specific piece of code.
+
+## Agent skills (`Rust/tle-parser`)
+
+- **Repo map:** `Rust/tle-parser/CODEBASE.md`. Read it before searching for code or guessing a command.
+- **Glossary:** `Rust/tle-parser/CONTEXT.md`. Use its terms in code, tickets and tests. How to use it: `Rust/tle-parser/docs/agents/domain.md`.
+- **Standards:** `Rust/tle-parser/docs/agents/standards.md`. Read it before writing or reviewing code.
+- **Issue tracker:** local markdown in `Rust/tle-parser/.scratch/`. See `Rust/tle-parser/docs/agents/issue-tracker.md`.
+- **CI:** `.github/workflows/ci.yml` runs fmt, clippy and test for `Rust/tle-parser` on every PR.
